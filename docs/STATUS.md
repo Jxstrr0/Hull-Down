@@ -1189,3 +1189,4 @@ Done: GitHub Pages is on and `hulldown.longlight.games` is live (checked
   is `https://hulldown.longlight.games/`.
 - Studio site listing: Kelbo wants it added now but hidden (`"hidden": true`
   in `projects.json`). It needs a cover image first; see the plan, section 15.
+- **1.8.6.16, A build tool updated.** Security cycle, 4 December 2026: `cross-spawn`, a helper the lint and test tools use, goes from 7.0.6 to 7.1.2 in `package-lock.json` (two command-injection bugs that only affect Windows). Nothing changes in the game.
