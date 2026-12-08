@@ -1429,3 +1429,115 @@ body {
 .mn-save-row::after { content: '›'; font-size: 1.4rem; color: var(--ink-dim); padding-left: 8px; }
 .mn-save-row:active { background: color-mix(in srgb, var(--ink) 10%, var(--paper)); }
 .mn-save-row:focus-visible { outline: 3px solid var(--pencil); outline-offset: -3px; }
+
+/* The start screen (1.11.0.0, Kelbo, 8 December 2026): the same order in every
+   Longlight Interactive game, here on the office's drafting paper with blueprint ink. It
+   lies over the office on every launch until the player picks something. */
+html.on-start, html.on-start body { overflow: hidden; }
+.st-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+}
+.st-screen[hidden] { display: none; }
+.st-inner {
+  max-width: 480px;
+  min-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.st-drawing { width: 100%; height: auto; max-height: 30svh; margin-top: 8px; }
+.st-drawing path, .st-drawing circle { fill: none; stroke: var(--ink); }
+.st-drawing .st-solid { stroke-width: 2; stroke-linejoin: round; }
+.st-drawing .st-thin { stroke-width: 1.5; }
+.st-drawing .st-fine { stroke-width: 1; stroke: var(--ink-dim); }
+.st-drawing .st-centre { stroke-width: 1; stroke: var(--pencil); stroke-dasharray: 12 3 2 3; }
+.st-drawing .st-ground { stroke-width: 1.5; stroke: var(--ink-dim); stroke-dasharray: 2 4; }
+.st-head { background: var(--paper); padding: 2px 0; }
+.st-kicker { margin: 0; font: 500 0.8rem/1.3 var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-dim); }
+.st-title { margin: 2px 0 4px; font: 700 clamp(3rem, 16vw, 4.5rem)/0.95 var(--font-head); text-transform: uppercase; letter-spacing: 0.01em; }
+.st-pitch { margin: 0; font-size: 1rem; line-height: 1.4; }
+.st-choices { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.st-choices[hidden] { display: none; }
+.st-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  text-align: left;
+  cursor: pointer;
+}
+.st-main strong { font: 700 1.6rem/1 var(--font-head); text-transform: uppercase; letter-spacing: 0.02em; }
+.st-main small { font: 400 0.82rem/1.3 var(--font-mono); }
+.st-main:focus-visible, .st-shared-btn:focus-visible, .st-studio:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2px; }
+.st-extras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.st-extra { min-height: 48px; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 1rem; border-color: var(--ink); }
+.st-shared {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+}
+.st-shared-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 600 0.9rem/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.st-shared-btn + .st-shared-btn { border-left: 1px dashed var(--ink-dim); }
+.st-shared-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.st-dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 8px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--amber);
+  border: 2px solid var(--paper);
+}
+.st-dot.st-ok { background: var(--stamp); }
+.st-dot[hidden] { display: none; }
+.st-help { margin-top: auto; padding: 12px 14px; border: 2px solid var(--ink); background: var(--paper); }
+.st-help[hidden] { display: none; }
+.st-help-title { margin: 0 0 6px; font: 700 1.3rem/1.1 var(--font-head); text-transform: uppercase; }
+.st-steps { margin: 0 0 12px; padding-left: 1.3rem; line-height: 1.45; }
+.st-steps li + li { margin-top: 6px; }
+.st-back { width: 100%; text-align: center; }
+.st-foot { text-align: center; background: var(--paper); }
+.st-studio {
+  display: inline-block;
+  padding: 10px 4px;
+  font: 500 0.8rem/1.3 'Space Grotesk', system-ui, sans-serif;
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+@media (max-height: 620px) {
+  .st-drawing { display: none; }
+}
