@@ -52,6 +52,15 @@ tests/        Vitest tests
 docs/         plan, NAMES.md, STATUS.md
 ```
 
+## Start screen
+
+One start screen layout in every Longlight Interactive game, each keeping its own look, opened on
+every launch (1.11.0.0, Kelbo, 8 December 2026): `src/ui/startScreen.ts`, over the design office.
+One big Continue (or Open the bureau on a first visit), this game's extras (Trials, The bureau),
+then the shared row **Saves** (a dot from the menu's Saves card count), **Settings** (the ☰ menu)
+and **Help**, in that order, and the studio line. No Supporter line while the game is unlisted.
+Keep new start-screen buttons in the extras, never in the shared row.
+
 ## Rules for code
 
 - `src/sim/` imports only from `src/sim/` and `src/data/`. No DOM, no

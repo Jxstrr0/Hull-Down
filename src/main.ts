@@ -14,6 +14,7 @@ import { renderDesignScreen } from './office/designScreen'
 import { finishLoading } from './ui/loading'
 import { startOffline } from './ui/offline'
 import { createMenu } from './ui/menu'
+import { startScreen } from './ui/startScreen'
 
 const startedAt = performance.now()
 
@@ -45,6 +46,9 @@ function mount(): void {
   footer.append(studio, build)
 
   app.append(header, office.root, footer)
+  // The start screen opens over the office on every launch (Kelbo, 8 December 2026).
+  const openMenu = (): void => buttons.querySelector<HTMLButtonElement>('.bar-menu')?.click()
+  document.body.append(startScreen({ office, openMenu }))
 }
 
 watchForCrashes()
