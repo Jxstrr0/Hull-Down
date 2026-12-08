@@ -55,7 +55,7 @@ import { createBureau } from './bureauTab'
 import type { Marks } from '../data/range'
 import type { Tender } from '../data/tenders'
 import { careerLimits, tenderOf } from '../sim/career/career'
-import { createSaves } from './savesTab'
+import { createSaves, type SavesCard } from './savesTab'
 import { CAREER_KEY, dropCareer, loadGuideHidden, saveCareer, saveGuideHidden } from '../persist/careerStore'
 import { SAVE_FORMAT } from '../persist/saveCode'
 import { pageUrl } from './pageUrl'
@@ -100,6 +100,10 @@ export interface Office {
   openTab: (tab: 'trials' | 'bureau' | 'saves') => void
   /** Throw the career away and start a new one, then show the bureau. Designs are kept. */
   restartCareer: () => void
+  /** The menu's Saves card. */
+  savesCard: () => SavesCard
+  /** Show the Saves tab with one of its rows open: On this phone, Backup code or Cloud backup. */
+  openSaves: (row: 'slots' | 'code' | 'cloud') => void
 }
 
 /** True for a gun option offered only where a tender asks for its calibre: a howitzer, or a belt-fed cannon. */
@@ -1515,6 +1519,12 @@ export function renderDesignScreen(first: Tender): Office {
     restartCareer: () => {
       bureau.restart()
       openTab('bureau')
+    },
+    savesCard: () => saves.card(),
+    openSaves: (row) => {
+      savesFold.open = row
+      saves.quiet()
+      openTab('saves')
     },
   }
 }

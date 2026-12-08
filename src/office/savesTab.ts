@@ -6,7 +6,7 @@
 import { SAVES } from '../data/saves'
 import { STRINGS, fill } from '../data/strings'
 import {
-  askToPersist, backupDue, backupFileName, backupFileText, codeIn, daysSinceBackup, downloadText, noteBackup, noteFirstPlayed,
+  askToPersist, backupDue, backupFileName, backupFileText, codeIn, daysSinceBackup, daysSinceTaken, downloadText, noteBackup, noteFirstPlayed,
 } from '../persist/backup'
 import type { KeyValue } from '../persist/designs'
 import { Cloud, showCloudCode } from '../persist/cloud'
@@ -41,6 +41,21 @@ export interface Saves {
   due: () => boolean
   /** The game just kept the career or the plan chest: cloud backup sends a copy once things go quiet. */
   changed: () => void
+  /** The menu's Saves card: each place the game is kept, in a few words. */
+  card: () => SavesCard
+}
+
+/** The Saves card at the top of the menu (the layout every Longlight game shares). */
+export interface SavesCard {
+  phone: string
+  code: string
+  /** True when no backup has been taken yet, or one is due. */
+  codeFlag: boolean
+  cloud: string
+  /** True when cloud backup is off or its last copy didn't go. */
+  cloudFlag: boolean
+  /** This phone, plus a backup taken in the last 30 days, plus a working cloud copy. */
+  places: number
 }
 
 /** Where the cloud copy goes: Longlight's shared saves Worker (Kelbo.Website, .github/worker/saves.js). */
@@ -396,7 +411,27 @@ export function createSaves(options: SavesOptions): Saves {
     ]
   }
 
+  function card(): SavesCard {
+    const W = STRINGS.menu.card
+    const days = daysSinceTaken(storage, new Date())
+    const c = cloud.state
+    const cloudOk = c.on && !cloud.error
+    let places = 1
+    if (days !== null && days < 30) places++
+    if (cloudOk) places++
+    const used = slots === null ? null : slots.filter(Boolean).length
+    return {
+      phone: used === null ? W.phoneAuto : fill(W.phone, { n: String(used), max: String(slots?.length ?? 3) }),
+      code: days === null ? W.never : days === 0 ? W.today : days === 1 ? W.yesterday : fill(W.days, { n: String(days) }),
+      codeFlag: days === null || backupDue(storage, new Date()),
+      cloud: c.on ? cloud.status() : W.cloudOff,
+      cloudFlag: !cloudOk,
+      places,
+    }
+  }
+
   return {
+    card,
     folds,
     reminder: drawReminder,
     status,
