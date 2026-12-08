@@ -78,6 +78,12 @@ export function daysSinceBackup(storage: KeyValue, now: Date): number | null {
   return from === null ? null : Math.max(0, Math.floor((now.getTime() - from) / DAY_MS))
 }
 
+/** Whole days since the last backup was taken (not counting first play), or null when none ever was. */
+export function daysSinceTaken(storage: KeyValue, now: Date): number | null {
+  const from = dateAt(storage, BACKUP_KEY)
+  return from === null ? null : Math.max(0, Math.floor((now.getTime() - from) / DAY_MS))
+}
+
 /** True when it is time to remind the player to take a backup. */
 export function backupDue(storage: KeyValue, now: Date): boolean {
   const days = daysSinceBackup(storage, now)

@@ -21,10 +21,13 @@ describe('folding rows', () => {
     expect(source).toContain('fold.draw()')
   })
 
-  it('folds the menu, with Settings open first', () => {
+  it('folds the menu in the shared order, all shut to begin with, under the Saves card', () => {
     const menu = readRepoFile('src/ui/menu.ts')
     expect(menu).toContain('drawFolds(')
-    expect(menu).toContain("const fold: FoldState = { open: 'settings' }")
+    expect(menu).toContain('const fold: FoldState = { open: null }')
+    const keys = [...menu.matchAll(/\{ key: '(\w+)'/g)].map((m) => m[1])
+    expect(keys).toEqual(['sound', 'display', 'game', 'help'])
+    expect(menu).toContain('savesCard(), rows')
   })
 
   it('has words for the shut rows', () => {

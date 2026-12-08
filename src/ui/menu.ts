@@ -1,7 +1,12 @@
-// The page menu: the ☰ button in the top bar opens a sheet that holds the
-// settings (sound, look, graphics), quick ways to the bureau and saves,
-// "start a new career", and the credits, as rows that open one at a time. Opening it holds any trial that is
-// playing, so it doubles as the pause screen.
+// The page menu: the ☰ button in the top bar opens a sheet that doubles as
+// the pause screen (opening it holds any trial that is playing). It follows
+// the layout every Longlight game shares (Kelbo, 8 December 2026; each game
+// keeps its own look): Back to the game first, then a Saves card (On this
+// phone, Backup code, Cloud backup, each with its state, and a "Safe in N
+// places" or "Only on this phone" badge; a row opens that part of the Saves
+// tab), then rows in the shared order Sound, Display, Game, Help and about,
+// one open at a time, each closed row saying what is set. Keep new settings
+// in one of those rows.
 
 import { STRINGS, fill } from '../data/strings'
 import { sound, switchSound } from '../audio/gameSound'
@@ -49,8 +54,8 @@ export function createMenu(office: Office): HTMLElement {
   let theme = loadTheme()
   applyTheme(theme)
   let restartArmed = false
-  /** The open row. Settings is open to begin with; the last one opened is kept while the game is open. */
-  const fold: FoldState = { open: 'settings' }
+  /** The open row: none to begin with, so the sheet is a short list; the last one opened is kept while the game is open. */
+  const fold: FoldState = { open: null }
 
   const close = (): void => {
     if (veil.hidden) return
@@ -73,8 +78,29 @@ export function createMenu(office: Office): HTMLElement {
     back.addEventListener('click', close)
     head.append(title, back)
 
-    // Settings.
-    const settings = (): HTMLElement[] => {
+    // The Saves card: where the game is kept, each row opening that part of the Saves tab.
+    const savesCard = (): HTMLElement => {
+      const c = office.savesCard()
+      const card = el('section', 'mn-saves')
+      card.setAttribute('aria-label', M.savesHead)
+      const top = el('div', 'mn-saves-head')
+      top.append(el('h3', '', M.savesHead), el('span', c.places > 1 ? 'mn-badge mn-ok' : 'mn-badge mn-warn', c.places > 1 ? fill(M.safeIn, { n: String(c.places) }) : M.onlyPhone))
+      card.append(top)
+      const line = (key: 'slots' | 'code' | 'cloud', name: string, now: string, flag: boolean): void => {
+        const b = button(`menu:saves:${key}`, '', 'mn-save-row')
+        const words = el('span', 'mn-save-words')
+        words.append(el('b', '', name), el('small', flag ? 'mn-flag' : '', now))
+        b.append(words)
+        b.addEventListener('click', () => go(() => office.openSaves(key)))
+        card.append(b)
+      }
+      line('slots', STRINGS.saves.slots.heading, c.phone, false)
+      line('code', STRINGS.saves.code.heading, c.code, c.codeFlag)
+      line('cloud', STRINGS.saves.cloud.heading, c.cloud, c.cloudFlag)
+      return card
+    }
+
+    const soundRow = (): HTMLElement[] => {
       const mute = button('menu:sound', sound.on() ? STRINGS.sound.on : STRINGS.sound.off)
       mute.setAttribute('aria-pressed', String(sound.on()))
       mute.setAttribute('aria-label', sound.on() ? STRINGS.sound.turnOff : STRINGS.sound.turnOn)
@@ -82,6 +108,10 @@ export function createMenu(office: Office): HTMLElement {
         switchSound(!sound.on())
         redraw('menu:sound')
       })
+      return [row(M.sound, mute)]
+    }
+
+    const display = (): HTMLElement[] => {
       const look = button('menu:look', fill(M.lookNow, { name: themeName(theme), other: themeName(otherTheme(theme)) }))
       look.setAttribute('aria-label', fill(STRINGS.theme.switchTo, { name: themeName(otherTheme(theme)) }))
       look.addEventListener('click', () => {
@@ -91,22 +121,15 @@ export function createMenu(office: Office): HTMLElement {
       })
       const graphics = button('menu:graphics', M.graphicsGo)
       graphics.addEventListener('click', () => go(() => office.openTab('trials')))
-      return [row(M.sound, mute), row(M.look, look), row(M.graphics, graphics), el('p', 'ctl-note', M.graphicsNote)]
+      return [row(M.look, look), row(M.graphics, graphics), el('p', 'ctl-note', M.graphicsNote)]
     }
 
-    // Quick ways round the office.
-    const places = (): HTMLElement[] => {
+    // The game: a quick way to the bureau, and a new career (tap twice to throw this one away).
+    const game = (): HTMLElement[] => {
       const bureau = button('menu:bureau', M.bureau)
       bureau.addEventListener('click', () => go(() => office.openTab('bureau')))
-      const saves = button('menu:saves', M.saves)
-      saves.addEventListener('click', () => go(() => office.openTab('saves')))
       const links = el('div', 'mn-links')
-      links.append(bureau, saves)
-      return [links]
-    }
-
-    // The career: tap twice to throw it away.
-    const career = (): HTMLElement[] => {
+      links.append(bureau)
       const again = button('menu:restart', restartArmed ? C.confirm : C.button, restartArmed ? 'btn mn-btn btn-armed' : 'btn mn-btn')
       again.addEventListener('click', () => {
         if (!restartArmed) {
@@ -116,16 +139,16 @@ export function createMenu(office: Office): HTMLElement {
         }
         go(() => office.restartCareer())
       })
-      return [el('p', 'ctl-note', C.about), again]
+      return [links, el('p', 'ctl-note', C.about), again]
     }
 
     const rows = drawFolds({
       folds: [
-        { key: 'settings', title: M.settings, summary: `${sound.on() ? STRINGS.sound.on : STRINGS.sound.off} · ${themeName(theme)}`, draw: settings },
-        { key: 'goTo', title: M.goTo, draw: places },
-        { key: 'career', title: M.career, draw: career },
-        // Who made it.
-        { key: 'credits', title: STRINGS.credits.heading, draw: drawCreditsBody },
+        { key: 'sound', title: M.soundFold, summary: sound.on() ? STRINGS.sound.on : STRINGS.sound.off, draw: soundRow },
+        { key: 'display', title: M.display, summary: themeName(theme), draw: display },
+        { key: 'game', title: M.game, summary: M.gameSum, draw: game },
+        // Who made it, and which version this is.
+        { key: 'help', title: M.helpAbout, summary: fill(M.helpSum, { v: __GAME_VERSION__ }), draw: drawCreditsBody },
       ],
       state: fold,
       redraw: draw,
@@ -133,7 +156,7 @@ export function createMenu(office: Office): HTMLElement {
       changed: () => { restartArmed = false },
     })
 
-    sheet.replaceChildren(head, el('p', 'ctl-note mn-held', M.held), rows)
+    sheet.replaceChildren(head, el('p', 'ctl-note mn-held', M.held), savesCard(), rows)
   }
 
   /** Draw the sheet again and put the finger's focus back where it was. */
