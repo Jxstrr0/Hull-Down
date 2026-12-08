@@ -1,12 +1,15 @@
-// Saves: three slots on this device, a save code to copy anywhere, and a
-// backup file to keep outside the browser. A phone's browser can clear a
-// site's storage without asking, so the game reminds the player to take one.
+// Saves, in three rows: On this phone (three slots on this device), Backup
+// code (a save code to copy anywhere and a backup file to keep outside the
+// browser, with loading either back), and Cloud backup (off until switched
+// on; persist/cloud.ts). A phone's browser can clear a site's storage without
+// asking, so the game reminds the player to take a backup.
 import { SAVES } from '../data/saves'
 import { STRINGS, fill } from '../data/strings'
 import {
   askToPersist, backupDue, backupFileName, backupFileText, codeIn, daysSinceBackup, downloadText, noteBackup, noteFirstPlayed,
 } from '../persist/backup'
 import type { KeyValue } from '../persist/designs'
+import { Cloud, showCloudCode } from '../persist/cloud'
 import { decodeSave, encodeSave, SAVE_LIMITS, type SaveFile } from '../persist/saveCode'
 import { listSlots, openBackend, readSlot, writeSlot, type SlotBackend, type SlotInfo } from '../persist/slots'
 import { el } from '../ui/dom'
@@ -36,7 +39,13 @@ export interface Saves {
   quiet: () => void
   /** True when it is time to remind the player to take a backup. */
   due: () => boolean
+  /** The game just kept the career or the plan chest: cloud backup sends a copy once things go quiet. */
+  changed: () => void
 }
+
+/** Where the cloud copy goes: Longlight's shared saves Worker (Kelbo.Website, .github/worker/saves.js). */
+const CLOUD_URL = 'https://saves.longlight.games/v1/hulldown/'
+const CLOUD_KEY = 'hulldown.cloud'
 
 export function createSaves(options: SavesOptions): Saves {
   const { storage } = options
@@ -54,6 +63,18 @@ export function createSaves(options: SavesOptions): Saves {
   let persisted: boolean | null = null
 
   const open = (): Promise<SlotBackend> => (backend ??= openBackend())
+
+  // The cloud copy is what this device keeps now, as a backup file would hold it; nothing before any work.
+  const cloud = new Cloud({
+    url: CLOUD_URL,
+    key: CLOUD_KEY,
+    backup: async () => {
+      const save = options.snapshot()
+      return save.career || save.designs.designs.length > 0 ? encodeSave(save) : null
+    },
+    changed: () => options.redraw(),
+  })
+  let cloudFind = ''
 
   function say(text: string, bad = false): void {
     said = { text, bad }
@@ -104,6 +125,18 @@ export function createSaves(options: SavesOptions): Saves {
 
   function load(save: SaveFile): void {
     if (!options.restore(save)) say(S.notRestored, true)
+  }
+
+  /** Fetch the copy under a cloud code, run it through every save check, then load it. */
+  async function restoreCloud(text: string): Promise<void> {
+    say(S.cloud.looking)
+    const found = await cloud.find(text)
+    if (!found.ok) return say(found.reason, true)
+    const read = await decodeSave(codeIn(found.backup))
+    if (!read.ok) return say(S.errors[read.error], true)
+    // This device backs up to that code from now on; the page reloads with the restored save.
+    cloud.adopt(text, found.savedAt, found.backup)
+    load(read.save)
   }
 
   async function loadCode(text: string): Promise<void> {
@@ -168,6 +201,7 @@ export function createSaves(options: SavesOptions): Saves {
     const X = S.code
     const box = el('section', 'bu')
     box.append(el('p', 'ctl-note', X.about))
+    drawBackup(box)
     const show = button('code:show', X.show)
     show.addEventListener('click', () => {
       void (async () => {
@@ -202,7 +236,8 @@ export function createSaves(options: SavesOptions): Saves {
       box.append(out, copy)
     }
 
-    const label = el('label', 'bu-sub', X.pasteLabel)
+    box.append(el('p', 'bu-sub', X.loadHeading))
+    const label = el('label', 'ctl-note', X.pasteLabel)
     label.htmlFor = 'save-paste'
     const input = el('textarea', 'sv-code')
     input.id = 'save-paste'
@@ -219,13 +254,12 @@ export function createSaves(options: SavesOptions): Saves {
       if (pasted.trim() === '') say(X.nothing, true)
       else void loadCode(pasted)
     }))
+    drawBackupLoad(box)
     return box
   }
 
-  function drawBackup(): HTMLElement {
+  function drawBackup(box: HTMLElement): void {
     const B = S.backup
-    const box = el('section', 'bu')
-    box.append(el('p', 'ctl-note', B.about))
     const days = daysSinceBackup(storage, new Date())
     if (days !== null) box.append(el('p', 'ctl-note', fill(days === 1 ? B.oneDay : B.days, { n: String(days) })))
     const take = button('backup:take', B.take, 'btn btn-go')
@@ -243,7 +277,10 @@ export function createSaves(options: SavesOptions): Saves {
       })()
     })
     box.append(take)
+  }
 
+  function drawBackupLoad(box: HTMLElement): void {
+    const B = S.backup
     const label = el('label', 'bu-sub', B.loadLabel)
     label.htmlFor = 'save-file'
     const file = el('input', 'sv-file')
@@ -266,6 +303,70 @@ export function createSaves(options: SavesOptions): Saves {
     })
     box.append(label, el('p', 'ctl-note', B.loadAbout), file)
     if (persisted !== null) box.append(el('p', 'ctl-note', persisted ? B.persisted : B.notPersisted))
+  }
+
+  function drawCloud(): HTMLElement {
+    const C = S.cloud
+    const c = cloud.state
+    const box = el('section', 'bu')
+    // The row's heading already says how it stands (Off, Backed up 3 min ago): the note says what to do.
+    box.append(el('p', 'ctl-note', cloud.info()))
+    const row = el('div', 'sv-actions')
+    row.setAttribute('role', 'group')
+    row.setAttribute('aria-label', C.switchLabel)
+    for (const on of [true, false]) {
+      const node = button(on ? 'cloud:on' : 'cloud:off', on ? C.on : C.off, c.on === on ? 'btn btn-go' : 'btn')
+      node.setAttribute('aria-pressed', String(c.on === on))
+      node.addEventListener('click', () => {
+        said = null
+        cloud.setOn(on)
+      })
+      row.append(node)
+    }
+    box.append(row)
+    if (c.code) {
+      const shown = showCloudCode(c.code)
+      const out = el('input', 'sv-code sv-cloud-code')
+      out.readOnly = true
+      out.value = shown
+      out.setAttribute('aria-label', C.codeLabel)
+      out.dataset.key = 'cloud:code'
+      out.addEventListener('focus', () => out.select())
+      const copy = button('cloud:copy', C.copy)
+      copy.addEventListener('click', () => {
+        void (async () => {
+          try {
+            await navigator.clipboard.writeText(shown)
+            say(C.copied)
+          } catch {
+            out.focus()
+            out.select()
+          }
+        })()
+      })
+      const line = el('div', 'sv-actions sv-cloud-row')
+      line.append(out, copy)
+      box.append(line)
+    }
+    if (c.on) {
+      const now = button('cloud:now', C.now)
+      now.addEventListener('click', () => cloud.now())
+      box.append(now)
+    }
+    box.append(el('p', 'bu-sub', C.restoreHeading))
+    const label = el('label', 'ctl-note', C.findLabel)
+    label.htmlFor = 'cloud-find'
+    const input = el('input', 'sv-code sv-cloud-code')
+    input.id = 'cloud-find'
+    input.placeholder = C.findPlaceholder
+    input.autocomplete = 'off'
+    input.spellcheck = false
+    input.value = cloudFind
+    input.dataset.key = 'cloud:find'
+    input.addEventListener('input', () => {
+      cloudFind = input.value
+    })
+    box.append(label, input, twoTap('cloud:restore', C.restore, S.confirmLoad, () => void restoreCloud(cloudFind)))
     return box
   }
 
@@ -289,8 +390,8 @@ export function createSaves(options: SavesOptions): Saves {
     const due = backupDue(storage, new Date())
     return [
       { key: 'slots', title: S.slots.heading, summary: slotsSummary(), draw: () => [drawSlots()] },
-      { key: 'backup', title: S.backup.heading, summary: due ? S.backup.due : '', flag: due, draw: () => [drawBackup()] },
-      { key: 'code', title: S.code.heading, draw: () => [drawCode()] },
+      { key: 'code', title: S.code.heading, summary: due ? S.backup.due : '', flag: due, draw: () => [drawCode()] },
+      { key: 'cloud', title: S.cloud.heading, summary: cloud.status(), draw: () => [drawCloud()] },
       { key: 'offline', title: STRINGS.offline.heading, summary: offlineSummary(), draw: () => [drawOffline(options.redraw)] },
     ]
   }
@@ -304,5 +405,6 @@ export function createSaves(options: SavesOptions): Saves {
       armed = null
     },
     due: () => backupDue(storage, new Date()),
+    changed: () => cloud.soon(),
   }
 }

@@ -62,6 +62,7 @@ docs/         plan, NAMES.md, STATUS.md
 - Every tuning number lives in a table in `src/data/`, never inline.
 - Player-facing text lives in `src/data/strings.ts`.
 - All sim models are game-level abstractions, not engineering data.
+- Cloud backup (1.9.0.0, Kelbo, 8 December 2026): off until the player switches it on in Saves; then the `HD1:` code goes to `https://saves.longlight.games/v1/hulldown/` (`src/persist/cloud.ts`, the Worker's source in `Jxstrr0/Kelbo.Website` `.github/worker/saves.js`). The cloud code lives in `hulldown.cloud` only, never in a save, a code or a request body.
 - Storage: localStorage keys start `hulldown.`, IndexedDB database
   `hulldown`, caches start `hulldown-`. Never touch anything outside that
   prefix. Save code prefix `HD1:`.

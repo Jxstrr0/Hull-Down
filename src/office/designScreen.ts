@@ -36,7 +36,7 @@ import { renderArmourTab, type ArmourTabState } from './armourTab'
 import { renderBlueprint, type ZoneTiles } from './blueprint'
 import { VIEWS, ZONE_VIEW, type View } from './drawing'
 import {
-  MAX_DESIGNS, addDesign, currentDesign, keepRevision, lastRevision, loadStore, openDesign, paintOf, restoreRevision, sameBuild,
+  DESIGNS_KEY, MAX_DESIGNS, addDesign, currentDesign, keepRevision, lastRevision, loadStore, openDesign, paintOf, restoreRevision, sameBuild,
   saveStore, scrapDesign, setPaint,
 } from '../persist/designs'
 import { PAINT, PAINT_IDS } from '../data/paint'
@@ -56,7 +56,7 @@ import type { Marks } from '../data/range'
 import type { Tender } from '../data/tenders'
 import { careerLimits, tenderOf } from '../sim/career/career'
 import { createSaves } from './savesTab'
-import { dropCareer, loadGuideHidden, saveCareer, saveGuideHidden } from '../persist/careerStore'
+import { CAREER_KEY, dropCareer, loadGuideHidden, saveCareer, saveGuideHidden } from '../persist/careerStore'
 import { SAVE_FORMAT } from '../persist/saveCode'
 import { pageUrl } from './pageUrl'
 
@@ -120,10 +120,21 @@ export function renderDesignScreen(first: Tender): Office {
   let limits: Limits = first.limits
   let marks: Marks = first.marks
   // The browser's storage can be blocked. Touch it only inside these, where failure is handled.
+  // Keeping the career or the plan chest tells cloud backup (savesTab.ts) that there is something new to copy.
+  let onKept: () => void = () => {}
+  const watched = (key: string) => {
+    if (key === CAREER_KEY || key === DESIGNS_KEY) onKept()
+  }
   const storage = {
     getItem: (key: string) => window.localStorage.getItem(key),
-    setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
-    removeItem: (key: string) => window.localStorage.removeItem(key),
+    setItem: (key: string, value: string) => {
+      window.localStorage.setItem(key, value)
+      watched(key)
+    },
+    removeItem: (key: string) => {
+      window.localStorage.removeItem(key)
+      watched(key)
+    },
   }
   const store = loadStore(storage)
   // The sandbox: every part, no money, and a weight limit of the player's choosing. The career waits meanwhile.
@@ -339,6 +350,8 @@ export function renderDesignScreen(first: Tender): Office {
       if (tab === 'saves') drawPanel()
     },
   })
+
+  onKept = () => saves.changed()
 
   /** The proving ground takes over the whole screen while it is open. */
   const range = el('div', 'range-holder')
