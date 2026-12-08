@@ -44,7 +44,7 @@ describe('page policy', () => {
     const { pagePolicy } = await load()
     const policy = pagePolicy(page)
     const outside = policy.match(/https?:\/\/[^\s;]+/g) ?? []
-    expect([...new Set(outside)].sort()).toEqual(['https://cloudflareinsights.com', 'https://static.cloudflareinsights.com'])
+    expect([...new Set(outside)].sort()).toEqual(['https://cloudflareinsights.com', 'https://saves.longlight.games/v1/hulldown/', 'https://static.cloudflareinsights.com'])
     expect(part(policy, 'default-src')).toEqual(["'self'"])
     expect(part(policy, 'object-src')).toEqual(["'none'"])
     expect(part(policy, 'base-uri')).toEqual(["'self'"])
@@ -53,6 +53,9 @@ describe('page policy', () => {
     // What the game makes in the browser: share cards and the 3D kit's textures.
     expect(part(policy, 'img-src')).toEqual(expect.arrayContaining(["'self'", 'data:', 'blob:']))
     expect(part(policy, 'connect-src')).toEqual(expect.arrayContaining(["'self'", 'blob:', 'https://cloudflareinsights.com']))
+    // Cloud backup reaches the saves Worker for this game's folder only, never the whole host.
+    expect(part(policy, 'connect-src')).toContain('https://saves.longlight.games/v1/hulldown/')
+    expect(part(policy, 'connect-src')).not.toContain('https://saves.longlight.games')
     expect(part(policy, 'worker-src')).toEqual(["'self'"])
   })
 

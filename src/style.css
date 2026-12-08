@@ -1292,6 +1292,10 @@ body {
   resize: vertical;
 }
 .sv-code::placeholder { color: var(--ink-dim); }
+/* Cloud backup: the cloud code is short, one line, with its Copy button beside it. */
+.sv-cloud-row { align-self: stretch; flex-wrap: nowrap; }
+.sv-actions .sv-cloud-code { flex: 1 1 auto; width: auto; min-width: 0; }
+.sv-cloud-code { min-height: 44px; letter-spacing: 0.04em; }
 .sv-code:focus-visible, .sv-file:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2px; }
 .sv-file { min-height: 44px; max-width: 100%; color: var(--ink); font-family: var(--font-ui); font-size: 0.9rem; }
 .sv-file::file-selector-button {

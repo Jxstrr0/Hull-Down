@@ -27,6 +27,9 @@ export function inlineScriptHashes(html) {
 }
 
 /** The policy for a built page. Everything is the game's own files unless a line says otherwise. */
+/** Cloud backup (src/persist/cloud.ts, 1.9.0.0): Longlight's saves Worker, this game's folder only. */
+export const CLOUD_SAVES = 'https://saves.longlight.games/v1/hulldown/'
+
 export function pagePolicy(html) {
   return [
     "default-src 'self'",
@@ -38,8 +41,9 @@ export function pagePolicy(html) {
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "media-src 'self' blob:",
-    // The game fetches only its own files; blob: is the 3D kit reading its own textures.
-    `connect-src 'self' blob: ${COUNTER_REPORT}`,
+    // The game fetches its own files (blob: is the 3D kit reading its own textures), the visit counter,
+    // and, with Cloud backup on, Longlight's shared saves Worker for this game's folder only.
+    `connect-src 'self' blob: ${COUNTER_REPORT} ${CLOUD_SAVES}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
