@@ -172,8 +172,8 @@ generated are not kept in the repository.
 
 | File | Title | Author | Source | Licence | Changes |
 | --- | --- | --- | --- | --- | --- |
-| `docs/media/hull-down.jpg` | Hull Down cover | Generated with ElevenLabs (GPT Image 2.6), from a prompt by Claude, picked by Kelbo | https://elevenlabs.io | ElevenLabs terms | "TRIAL" lettered into the stamp in Archivo Narrow, scaled to 640×480, saved as JPEG |
-| `docs/media/hull-down@2x.jpg` | Hull Down cover | Generated with ElevenLabs (GPT Image 2.6), from a prompt by Claude, picked by Kelbo | https://elevenlabs.io | ElevenLabs terms | As above, scaled to 1280×960 |
+| `docs/media/hull-down.jpg` | Hull Down cover | Longlight Interactive (captured from the game's design office) | https://hulldown.longlight.games/ | Same as the game | The blueprint view, 640×480; the same picture as the studio site's cover (1.11.0.1; it replaced an AI-generated cover) |
+| `docs/media/hull-down@2x.jpg` | Hull Down cover | Longlight Interactive (captured from the game's design office) | https://hulldown.longlight.games/ | Same as the game | As above, 1280×960 |
 | `docs/media/hull-down-card.mp4` | Hull Down card clip | Longlight Interactive (recorded from the game) | https://hulldown.longlight.games/ | Same as the game | 17 s of the moving shoot, cropped to 4:3, 640×480, no sound |
 
 ## Libraries (npm packages, shipped in the build)
