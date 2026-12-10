@@ -149,9 +149,11 @@ export function createSaves(options: SavesOptions): Saves {
     if (!found.ok) return say(found.reason, true)
     const read = await decodeSave(codeIn(found.backup))
     if (!read.ok) return say(S.errors[read.error], true)
-    // This device backs up to that code from now on; the page reloads with the restored save.
+    // Only once the restore is kept does this device back up to that code (red-team round, 9 Dec 2026:
+    // adopting first tied the phone to the code even when storage refused the save). The reload the
+    // restore asks for runs after this task, so the code is stored first.
+    if (!options.restore(read.save)) return say(S.notRestored, true)
     cloud.adopt(text, found.savedAt, found.backup)
-    load(read.save)
   }
 
   async function loadCode(text: string): Promise<void> {
@@ -415,7 +417,8 @@ export function createSaves(options: SavesOptions): Saves {
     const W = STRINGS.menu.card
     const days = daysSinceTaken(storage, new Date())
     const c = cloud.state
-    const cloudOk = c.on && !cloud.error
+    // Cloud counts once a copy has gone up (last > 0), not just because the switch is on.
+    const cloudOk = c.on && !cloud.error && c.last > 0
     let places = 1
     if (days !== null && days < 30) places++
     if (cloudOk) places++
