@@ -54,7 +54,7 @@ import { DUEL } from '../data/duel'
 import { createBureau } from './bureauTab'
 import type { Marks } from '../data/range'
 import type { Tender } from '../data/tenders'
-import { careerLimits, tenderOf } from '../sim/career/career'
+import { careerLimits, tenderOf, type Career } from '../sim/career/career'
 import { createSaves, type SavesCard } from './savesTab'
 import { CAREER_KEY, dropCareer, loadGuideHidden, saveCareer, saveGuideHidden } from '../persist/careerStore'
 import { SAVE_FORMAT } from '../persist/saveCode'
@@ -104,6 +104,8 @@ export interface Office {
   savesCard: () => SavesCard
   /** Show the Saves tab with one of its rows open: On this phone, Backup code or Cloud backup. */
   openSaves: (row: 'slots' | 'code' | 'cloud') => void
+  /** The career in hand, for the menu's Longlight Passport button. */
+  career: () => Career
 }
 
 /** True for a gun option offered only where a tender asks for its calibre: a howitzer, or a belt-fed cannon. */
@@ -1526,5 +1528,6 @@ export function renderDesignScreen(first: Tender): Office {
       saves.quiet()
       openTab('saves')
     },
+    career: () => bureau.career(),
   }
 }

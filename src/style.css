@@ -1420,6 +1420,8 @@ body {
 .mn-btn { min-height: 44px; }
 .mn-links { display: flex; flex-direction: column; gap: 8px; }
 .mn-links .mn-btn { text-align: left; }
+/* The Longlight Passport button is a studio piece: the studio's typeface, like the credit line. */
+.mn-passport { font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 500; }
 /* The menu's Saves card (the layout every Longlight game shares, 1.10.0.0): drawing-office paper and ink. */
 .mn-saves { margin-top: 14px; border: 2px solid var(--ink); border-radius: 2px; background: color-mix(in srgb, var(--ink) 4%, var(--paper)); }
 .mn-saves-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; }

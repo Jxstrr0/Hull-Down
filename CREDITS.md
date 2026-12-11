@@ -96,6 +96,7 @@ the plan names these fonts.
 | `public/sketches/layout-tracks.png`, `public/sketches/layout-wheels4.png`, `public/sketches/layout-wheels6.png`, `public/sketches/layout-wheels8.png` | Sketches of tracks and of four, six and eight wheels, drawn for this game as ink lines straight from a script (`art/sketch-layouts.py`), in the style of the Blender sketches. |
 | `public/kit/tank-kit.glb` | The trial tank kit (turrets, gun, running gear, skirts, tiles and fittings), modelled in Blender for this game (`art/tank-kit.py`). |
 | `public/manifest.webmanifest` | Tells a phone how to add Hull Down to the home screen. Written for this game. |
+| `public/passport-stamp.html` | The Longlight Passport bridge page, copied from Jxstrr0/Kelbo.Website `passport/kit/` with only its stamp key changed to `hulldown.passport`. |
 
 ## Fonts (npm packages, self-hosted in the build)
 

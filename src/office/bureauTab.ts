@@ -26,6 +26,7 @@ import { buildStatSheet, type StatSheet, type VehicleSpec } from '../sim/vehicle
 import { TENDERS } from '../data/tenders'
 import { loadArchive, saveArchive } from '../persist/archiveStore'
 import { loadAdvisorMode, loadCareer, saveAdvisorMode, saveCareer } from '../persist/careerStore'
+import { keepStamp } from '../persist/passport'
 import type { KeyValue } from '../persist/designs'
 import { remarkLink, remarkText } from '../ui/advisorWords'
 import { packageLines, recordRows, recordTitle, servedLine, yearLine } from '../ui/archiveWords'
@@ -83,6 +84,8 @@ export function createBureau(options: BureauOptions): Bureau {
   const { storage } = options
   let career: Career = loadCareer(storage) ?? newCareer(freshSeed())
   let kept = saveCareer(storage, career)
+  // The Longlight Passport stamp follows every keep of the career (persist/passport.ts).
+  keepStamp(career)
   let mode: AdvisorMode = loadAdvisorMode(storage)
 
   /** What the range made of each prototype, worked out once. */
@@ -117,6 +120,7 @@ export function createBureau(options: BureauOptions): Bureau {
     career = next
     if (moved) options.tender(tenderOf(career))
     kept = saveCareer(storage, career)
+    keepStamp(career)
     career.adopted.forEach((_, index) => file(index))
   }
 

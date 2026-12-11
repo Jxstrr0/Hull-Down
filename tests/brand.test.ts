@@ -81,6 +81,8 @@ describe('studio words in the game', () => {
       const short = [...text.matchAll(/Longlight(?! Interactive)/g)].filter((match) => {
         // The site address and the logo file names are not the name.
         const around = text.slice(Math.max(0, match.index - 1), match.index + 12)
+        // Nor is the studio's Longlight Passport page, which is named that way in the studio's own kit.
+        if (text.startsWith('Longlight Passport', match.index)) return false
         return !/[./-]longlight/i.test(around) && !/longlight[.-]/i.test(around)
       })
       expect(short.map((match) => text.slice(match.index, match.index + 30))).toEqual([])

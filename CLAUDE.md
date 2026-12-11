@@ -73,6 +73,7 @@ Keep new start-screen buttons in the extras, never in the shared row.
 - Player-facing text lives in `src/data/strings.ts`.
 - All sim models are game-level abstractions, not engineering data.
 - Cloud backup (1.9.0.0, Kelbo, 8 December 2026): off until the player switches it on in Saves; then the `HD1:` code goes to `https://saves.longlight.games/v1/hulldown/` (`src/persist/cloud.ts`, the Worker's source in `Jxstrr0/Kelbo.Website` `.github/worker/saves.js`). The cloud code lives in `hulldown.cloud` only, never in a save, a code or a request body.
+- Longlight Passport (1.13.0.0, Kelbo, 11 December 2026): `src/persist/passport.ts` keeps a stamp of headline numbers under `hulldown.passport` each time the bureau keeps the career, for the bridge page `public/passport-stamp.html`; the menu's Help and about row sends it by link. Numbers only, never a name or the seed, and never in a save, a code, a backup or the cloud copy. `src/passportStamp.ts` and the bridge page are the studio kit from `Jxstrr0/Kelbo.Website` `passport/kit/`: copy newer kits in unchanged, change only the page's stamp key.
 - Storage: localStorage keys start `hulldown.`, IndexedDB database
   `hulldown`, caches start `hulldown-`. Never touch anything outside that
   prefix. Save code prefix `HD1:`.

@@ -5,13 +5,14 @@
 // phone, Backup code, Cloud backup, each with its state, and a "Safe in N
 // places" or "Only on this phone" badge; a row opens that part of the Saves
 // tab), then rows in the shared order Sound, Display, Game, Help and about
-// (Play counts, then the credits),
+// (Play counts, the Longlight Passport, then the credits),
 // one open at a time, each closed row saying what is set. Keep new settings
 // in one of those rows.
 
 import { STRINGS, fill } from '../data/strings'
 import { sound, switchSound } from '../audio/gameSound'
 import { countsWanted, onItch, setCountsOn } from './analytics'
+import { canOpenPassport, sendToPassport } from '../persist/passport'
 import type { Office } from '../office/designScreen'
 import { drawCreditsBody } from './credits'
 import { el } from './dom'
@@ -165,13 +166,29 @@ export function createMenu(office: Office): HTMLElement {
       return [row(P.label, flip), hint]
     }
 
+    // The Longlight Passport (1.13.0.0), a studio piece: the career's best numbers, kept and then sent by link.
+    // openPassport runs inside the tap itself (no await before it), so the browser lets the new tab open.
+    const passport = (): HTMLElement[] => {
+      if (!canOpenPassport()) return []
+      const P = STRINGS.passport
+      const send = button('menu:passport', P.button, 'btn mn-btn mn-passport')
+      const note = el('p', 'ctl-note', '')
+      note.setAttribute('aria-live', 'polite')
+      send.addEventListener('click', () => {
+        note.textContent = ''
+        const sent = sendToPassport(office.career(), () => { note.textContent = P.failed })
+        if (!sent) note.textContent = P.none
+      })
+      return [el('h4', 'sv-sub', P.heading), el('p', 'ctl-note', P.about), send, note]
+    }
+
     const rows = drawFolds({
       folds: [
         { key: 'sound', title: M.soundFold, summary: sound.on() ? STRINGS.sound.on : STRINGS.sound.off, draw: soundRow },
         { key: 'display', title: M.display, summary: themeName(theme), draw: display },
         { key: 'game', title: M.game, summary: M.gameSum, draw: game },
-        // Play counts, who made it, and which version this is.
-        { key: 'help', title: M.helpAbout, summary: fill(M.helpSum, { v: __GAME_VERSION__ }), draw: () => [...playCounts(), ...drawCreditsBody()] },
+        // Play counts, the Longlight Passport, who made it, and which version this is.
+        { key: 'help', title: M.helpAbout, summary: fill(M.helpSum, { v: __GAME_VERSION__ }), draw: () => [...playCounts(), ...passport(), ...drawCreditsBody()] },
       ],
       state: fold,
       redraw: draw,
