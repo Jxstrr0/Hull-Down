@@ -2379,7 +2379,18 @@ export const STRINGS = {
     game: 'Game',
     helpAbout: 'Help and about',
     gameSum: 'the bureau, a new career',
-    helpSum: 'credits, version {v}',
+    helpSum: 'play counts, credits, version {v}',
+    // Anonymous play counts (1.12.0.0, src/ui/analytics.ts). Keep the studio's privacy page true.
+    playCounts: {
+      label: 'Play counts',
+      on: 'On · anonymous, no cookies',
+      off: 'Off',
+      turnOn: 'Play counts are off. Turn them on',
+      turnOff: 'Play counts are on. Turn them off',
+      hint: 'Counts which parts of the game get played, so the next update fixes the right thing. No cookies, nothing that says who you are, and never your save, your codes or anything you type.',
+      privacy: 'Privacy',
+      privacyLink: 'https://longlight.games/privacy.html',
+    },
     card: {
       phoneAuto: 'Kept as you play',
       phone: 'Kept as you play · {n} of {max} slots',

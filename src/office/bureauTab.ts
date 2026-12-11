@@ -32,6 +32,7 @@ import { packageLines, recordRows, recordTitle, servedLine, yearLine } from '../
 import {
   axesLine, bidLine, bidderName, blockLine, failedLine, mark, revisionsLine, standingChanges, standingLine, verdictLine,
 } from '../ui/careerWords'
+import { track } from '../ui/analytics'
 import { el } from '../ui/dom'
 import {
   askText, complaintText, exerciseLine, feeLine, fittedLine, fleetLine, lessonLines, productionLines, productionSummary,
@@ -396,6 +397,8 @@ export function createBureau(options: BureauOptions): Bureau {
           later(() => {
             officeSound('stamp')
             keep(enterTender(career, prototype.no))
+            const decided = career.outcome
+            if (decided) track('tender_decided', { won: decided.won, place: decided.place, year: tenderOf(career).year })
             deciding = false
             armed = null
           })

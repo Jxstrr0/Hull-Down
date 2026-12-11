@@ -19,6 +19,7 @@ import { STRINGS, fill } from '../data/strings'
 import type { Office } from '../office/designScreen'
 import { loadCareer } from '../persist/careerStore'
 import { tenderIdOf, tenderOf, type Career } from '../sim/career/career'
+import { track } from './analytics'
 import { el } from './dom'
 import { money } from './format'
 
@@ -121,14 +122,17 @@ export function startScreen({ office, openMenu }: StartOptions): HTMLElement {
   const main = el('button', 'st-main')
   main.type = 'button'
   main.append(el('strong', '', started(career) ? S.continue : S.start), el('small', '', started(career) ? whereLine(career) : S.startSub))
-  main.addEventListener('click', go(() => undefined))
+  main.addEventListener('click', go(() => track('game_started', { how: started(career) ? 'continue' : 'new', first: !started(career) })))
 
   // This game's extras: its other pages.
   const extras = el('div', 'st-extras')
   for (const [tab, label] of [['trials', S.trials], ['bureau', S.bureau]] as const) {
     const b = el('button', 'btn st-extra', label)
     b.type = 'button'
-    b.addEventListener('click', go(() => office.openTab(tab)))
+    b.addEventListener('click', go(() => {
+      track('game_started', { how: tab, first: !started(career) })
+      office.openTab(tab)
+    }))
     extras.append(b)
   }
 

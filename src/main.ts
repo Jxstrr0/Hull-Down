@@ -9,6 +9,7 @@ import './style.css'
 import { CRASH } from './data/crash'
 import { STRINGS } from './data/strings'
 import { TENDER_IDS, TENDERS } from './data/tenders'
+import { startCounts, track } from './ui/analytics'
 import { showCrash, watchForCrashes } from './ui/crash'
 import { renderDesignScreen } from './office/designScreen'
 import { finishLoading } from './ui/loading'
@@ -53,10 +54,16 @@ function mount(): void {
 
 watchForCrashes()
 startOffline()
+// Anonymous play counts (src/ui/analytics.ts): the page view now, game_ready once the start screen shows.
+startCounts()
+let ready = false
 try {
   mount()
+  ready = true
   if (window.location.hash === CRASH.testHash) showCrash(new Error(STRINGS.crash.testFault))
 } catch (error) {
   showCrash(error)
 }
-void finishLoading(startedAt)
+void finishLoading(startedAt).then(() => {
+  if (ready) track('game_ready', { load_s: Math.round(performance.now() / 100) / 10 })
+})
