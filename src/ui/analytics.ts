@@ -115,13 +115,13 @@ function base(): Facts {
   try {
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
   } catch {
-    zone = ''
+    // No time zone to give: the note goes without one.
   }
   let pwa = false
   try {
     pwa = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
   } catch {
-    pwa = false
+    // An old browser without display modes: not installed.
   }
   shared = {
     // Cookieless: PostHog makes the daily code itself, and keeps no person.
