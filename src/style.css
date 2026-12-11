@@ -776,6 +776,15 @@ body {
   .panel { max-width: 720px; }
 }
 
+/* Wide screens: the parts list stops at 720px, so the office used to sit left
+   with an empty strip on the right. Keep the sheet at its natural width
+   (summary 340px + parts 720px), centred, with a ruled edge either side.
+   Trials and other full screens (office-away) still use the whole width. */
+@media (orientation: landscape) and (min-width: 1100px) {
+  .office:not(.office-away) { width: 100%; max-width: 1064px; margin-inline: auto; border-inline: 2px solid var(--ink); }
+  .office > .panel, .office-nav { max-width: none; }
+}
+
 /* Reactive tiles: on the drawing, on the zone chips and in the Armour tab. */
 .bp-tile-edge { fill: var(--ink); stroke: none; pointer-events: none; }
 .bp-tile { fill: var(--paper); stroke: none; pointer-events: none; }
