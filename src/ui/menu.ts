@@ -4,12 +4,14 @@
 // keeps its own look): Back to the game first, then a Saves card (On this
 // phone, Backup code, Cloud backup, each with its state, and a "Safe in N
 // places" or "Only on this phone" badge; a row opens that part of the Saves
-// tab), then rows in the shared order Sound, Display, Game, Help and about,
+// tab), then rows in the shared order Sound, Display, Game, Help and about
+// (Play counts, then the credits),
 // one open at a time, each closed row saying what is set. Keep new settings
 // in one of those rows.
 
 import { STRINGS, fill } from '../data/strings'
 import { sound, switchSound } from '../audio/gameSound'
+import { countsWanted, onItch, setCountsOn } from './analytics'
 import type { Office } from '../office/designScreen'
 import { drawCreditsBody } from './credits'
 import { el } from './dom'
@@ -142,13 +144,34 @@ export function createMenu(office: Office): HTMLElement {
       return [links, el('p', 'ctl-note', C.about), again]
     }
 
+    // Play counts (1.12.0.0): anonymous, On unless the player switches them off. Never shown on itch.io.
+    const playCounts = (): HTMLElement[] => {
+      if (onItch(window.location.hostname)) return []
+      const P = M.playCounts
+      const on = countsWanted()
+      const flip = button('menu:counts', on ? P.on : P.off)
+      flip.setAttribute('aria-pressed', String(on))
+      flip.setAttribute('aria-label', on ? P.turnOff : P.turnOn)
+      flip.addEventListener('click', () => {
+        setCountsOn(!countsWanted())
+        redraw('menu:counts')
+      })
+      const hint = el('p', 'ctl-note', `${P.hint} `)
+      const privacy = el('a', 'crd-link', P.privacy)
+      privacy.href = P.privacyLink
+      privacy.target = '_blank'
+      privacy.rel = 'noopener'
+      hint.append(privacy)
+      return [row(P.label, flip), hint]
+    }
+
     const rows = drawFolds({
       folds: [
         { key: 'sound', title: M.soundFold, summary: sound.on() ? STRINGS.sound.on : STRINGS.sound.off, draw: soundRow },
         { key: 'display', title: M.display, summary: themeName(theme), draw: display },
         { key: 'game', title: M.game, summary: M.gameSum, draw: game },
-        // Who made it, and which version this is.
-        { key: 'help', title: M.helpAbout, summary: fill(M.helpSum, { v: __GAME_VERSION__ }), draw: drawCreditsBody },
+        // Play counts, who made it, and which version this is.
+        { key: 'help', title: M.helpAbout, summary: fill(M.helpSum, { v: __GAME_VERSION__ }), draw: () => [...playCounts(), ...drawCreditsBody()] },
       ],
       state: fold,
       redraw: draw,

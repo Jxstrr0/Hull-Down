@@ -29,6 +29,8 @@ export function inlineScriptHashes(html) {
 /** The policy for a built page. Everything is the game's own files unless a line says otherwise. */
 /** Cloud backup (src/persist/cloud.ts, 1.9.0.0): Longlight's saves Worker, this game's folder only. */
 export const CLOUD_SAVES = 'https://saves.longlight.games/v1/hulldown/'
+/** Anonymous play counts (src/ui/analytics.ts, 1.12.0.0): PostHog's address for notes. Sending only, so connect-src only. */
+export const PLAY_COUNTS = 'https://us.i.posthog.com'
 
 export function pagePolicy(html) {
   return [
@@ -42,8 +44,8 @@ export function pagePolicy(html) {
     "font-src 'self'",
     "media-src 'self' blob:",
     // The game fetches its own files (blob: is the 3D kit reading its own textures), the visit counter,
-    // and, with Cloud backup on, Longlight's shared saves Worker for this game's folder only.
-    `connect-src 'self' blob: ${COUNTER_REPORT} ${CLOUD_SAVES}`,
+    // with Cloud backup on, Longlight's shared saves Worker for this game's folder only, and the anonymous play counts.
+    `connect-src 'self' blob: ${COUNTER_REPORT} ${CLOUD_SAVES} ${PLAY_COUNTS}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
