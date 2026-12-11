@@ -2379,7 +2379,7 @@ export const STRINGS = {
     game: 'Game',
     helpAbout: 'Help and about',
     gameSum: 'the bureau, a new career',
-    helpSum: 'play counts, credits, version {v}',
+    helpSum: 'play counts, Passport, credits, version {v}',
     // Anonymous play counts (1.12.0.0, src/ui/analytics.ts). Keep the studio's privacy page true.
     playCounts: {
       label: 'Play counts',
@@ -2534,6 +2534,22 @@ export const STRINGS = {
       installed: 'Hull Down is running from the home screen.',
       iphone: 'To add Hull Down to the home screen on an iPhone or iPad: tap Share in the browser, then Add to Home Screen.',
       menu: 'To add Hull Down to the home screen: open the browser menu and choose Install app or Add to home screen.',
+    },
+  },
+  // The Longlight Passport (1.13.0.0, src/persist/passport.ts): a studio piece in the menu's Help and about row.
+  passport: {
+    heading: 'Longlight Passport',
+    about: 'Puts your bureau\'s best numbers (tenders won, years in service, export orders) on the Longlight Passport beside the studio\'s other games. Opens longlight.games in a new tab.',
+    button: 'Add to Longlight Passport',
+    none: 'Finish your first tender: the Passport takes your career\'s numbers.',
+    failed: 'The Passport did not open. Try again.',
+    headline: 'A bureau career that reached {year}',
+    stats: {
+      tenders: 'Tenders decided',
+      won: 'Tenders won',
+      serviceYears: 'Years in service',
+      exports: 'Export orders',
+      upgrades: 'Upgrades fitted',
     },
   },
   credit: '© 2026 Kelbo / Longlight Interactive',
