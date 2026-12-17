@@ -1549,6 +1549,7 @@ html.on-start, html.on-start body { overflow: hidden; }
   color: var(--ink-dim);
   text-decoration: none;
 }
+.st-leaf { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -0.16em; margin-left: 0.3em; }
 @media (max-height: 620px) {
   .st-drawing { display: none; }
 }
