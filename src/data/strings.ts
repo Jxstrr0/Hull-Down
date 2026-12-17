@@ -2420,7 +2420,8 @@ export const STRINGS = {
     savesWarn: 'Saves, only on this phone',
     settings: 'Settings',
     help: 'Help',
-    version: 'A Longlight Interactive game · v{v}',
+    made: 'A Longlight Interactive game, made in Canada',
+    version: 'v{v}',
     helpTitle: 'How the bureau works',
     helpSteps: [
       'Read the tender: the army\'s weight limit, cost ceiling and what it wants most.',
