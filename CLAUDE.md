@@ -119,3 +119,12 @@ Keep new start-screen buttons in the extras, never in the shared row.
 
 Run test, lint and build before pushing. CI (`deploy.yml`) runs the same
 three on every PR; merge only when it is green.
+
+## Reuse first, keep it lean
+
+A preference, not a hard rule (Kelbo, 20 December 2026: fewer tokens spent and less code to look after).
+
+- Before writing something new, look for what the repo already has: an existing helper, table or module, the language's standard library, or a built-in browser or platform feature.
+- Add no new dependency, package, CDN script or outside service without a reason written in the PR.
+- Make the smallest change that does the job. Don't refactor or tidy beyond the task.
+- For bigger changes (a new feature, or edits across several files, not a one-liner), run `/simplify` on the diff before opening the PR.
