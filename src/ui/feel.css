@@ -1,0 +1,120 @@
+/* The moments that matter (feel.ts, decisionMoment.ts) and the coached first
+   shoot (firstShoot.ts). Colours are the variables at the top of style.css. */
+
+.feel-good { color: var(--stamp); }
+.feel-bad { color: var(--pencil); }
+
+.feel-stamp {
+  position: absolute;
+  z-index: 2;
+  top: 42%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 90%;
+  padding: 6px 18px 8px;
+  border: 4px solid currentColor;
+  border-radius: 3px;
+  background: var(--paper);
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-5deg);
+  animation: feel-stamp 2.2s both;
+}
+.feel-stamp strong, .feel-verdict strong {
+  font-family: var(--font-head);
+  font-size: clamp(1.9rem, 10vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.feel-stamp span { color: var(--ink); font-family: var(--font-mono); font-size: 0.95rem; }
+@keyframes feel-stamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-11deg) scale(1.9); }
+  8% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(0.96); }
+  13%, 86% { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-5deg) scale(1); }
+}
+@keyframes feel-land {
+  from { opacity: 0; transform: rotate(-9deg) scale(1.8); }
+  70% { opacity: 1; transform: rotate(-2deg) scale(0.96); }
+}
+
+/* A page of its own over the office. */
+.feel-page {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  overflow-y: auto;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.feel-page > * { width: 100%; max-width: 560px; margin-inline: auto; }
+
+/* The army's decision, read from the bottom of the list up. */
+.feel-decision[open] { display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.feel-title { margin-block: 0; font-family: var(--font-head); font-size: 1.5rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.feel-bids { margin-block: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
+.feel-bid {
+  display: grid;
+  grid-template-columns: 2.2em 1fr;
+  gap: 0 6px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--grid);
+  opacity: 0;
+}
+.feel-bid.feel-shown { opacity: 1; transition: opacity 0.25s; }
+.feel-bid-place { grid-row: 1 / span 2; font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; }
+.feel-bid-name { font-weight: 600; }
+.feel-bid-sum { color: var(--ink-dim); font-family: var(--font-mono); font-size: 0.82rem; }
+.feel-bid-mine { outline: 2px solid var(--ink); outline-offset: -2px; }
+.feel-end { display: grid; justify-items: start; gap: 12px; visibility: hidden; }
+.feel-read .feel-end { visibility: visible; }
+.feel-verdict { padding: 4px 16px 6px; border: 4px solid currentColor; border-radius: 3px; transform: rotate(-3deg); }
+.feel-read .feel-verdict { animation: feel-land 0.4s ease-out both; }
+.feel-line { margin: 0; }
+.feel-go { width: 100%; min-height: 52px; }
+
+/* The range's summary lands like a stamp when the report comes in. */
+.feel-fresh { animation: feel-land 0.4s ease-out; }
+.rg-jumps { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The coached first shoot. */
+.first-shoot[open] { display: flex; flex-direction: column; gap: 12px; }
+.first-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.first-kicker { margin: 0; font-family: var(--font-head); font-size: 1.05rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.first-stage { flex: 0 1 auto; aspect-ratio: 10 / 11; min-height: 180px; overflow: hidden; border: 2px solid var(--ink); }
+.first-boards { display: flex; gap: 6px; min-height: 58px; margin-block: 0; padding: 0; list-style: none; }
+.first-board { flex: 1; display: grid; justify-items: center; padding: 3px 0; border: 1.5px solid var(--grid); }
+.first-mark { font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
+.first-range { font-family: var(--font-mono); font-size: 0.78rem; }
+.first-hit { border-color: var(--stamp); }
+.first-hit .first-mark { color: var(--stamp); }
+.first-miss { border-color: var(--pencil); }
+.first-miss .first-mark { color: var(--pencil); }
+.first-line { min-height: 4.2em; margin-block: 0; font-size: 1.1rem; font-weight: 600; line-height: 1.4; }
+.first-way { min-height: 64px; margin-top: auto; }
+.first-go { display: grid; gap: 2px; width: 100%; min-height: 60px; }
+/* The one button that goes on is solid ink. */
+.first-go, .feel-go { background: var(--ink); color: var(--paper); }
+.first-go small { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+/* A phone on its side: the picture on the left, the words and the button on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .first-shoot[open] { display: grid; grid-template: auto auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; }
+  .first-shoot > * { max-width: none; }
+  .first-stage { grid-area: 1 / 1 / -1 / 2; height: 100%; aspect-ratio: auto; }
+  .first-line { min-height: 0; }
+  .feel-decision[open] { justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feel-stamp, .feel-read .feel-verdict, .feel-fresh { animation: none; }
+  .feel-bid.feel-shown { transition: none; }
+}

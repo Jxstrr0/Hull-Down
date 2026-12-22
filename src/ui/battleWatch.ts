@@ -12,6 +12,7 @@ import type { GraphicsLink } from './rangeScreen'
 import type { BattleResult } from '../sim/battle/battle'
 import { tankName } from './battleWords'
 import { el } from './dom'
+import { jolt, momentOfCue, stampOver } from './feel'
 import { onHold } from './hold'
 import { fixed } from './format'
 
@@ -166,7 +167,11 @@ export function createBattleWatch(battle: BattleResult, battleNo: number, mine: 
           // The battle is heard from beside the tank the camera is with, while it plays.
           if (playing) {
             sound.air()
-            for (const cue of battleCuesBetween(battle, heardS, frame.timeS, frame.tank, calibres)) sound.cue(cue.id, cue)
+            for (const cue of battleCuesBetween(battle, heardS, frame.timeS, frame.tank, calibres)) {
+              sound.cue(cue.id, cue)
+              const moment = momentOfCue(cue.id, cue.gain)
+              if (moment) jolt(stage, moment)
+            }
             const voice = voices[battle.tanks[frame.tank]?.side ?? 0]
             const drone = droneAt(voice, battleSpeedKmh(battle, frame.tank, frame.timeS))
             const share = AUDIO.battle.droneShare
@@ -184,6 +189,10 @@ export function createBattleWatch(battle: BattleResult, battleNo: number, mine: 
         },
         onState: (state) => {
           playing = state.playing
+          if (state.ended) {
+            const [yours, others] = battle.fighting
+            stampOver(stage, battle.winner === null ? null : battle.winner === 0, battle.winner === 0 ? W.won : battle.winner === 1 ? W.lost : W.drawn, fill(W.left, { yours: String(yours), others: String(others) }))
+          }
           if (held) return
           toggle.textContent = state.playing ? W.pause : state.ended ? W.again : W.play
         },

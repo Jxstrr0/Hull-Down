@@ -1,7 +1,6 @@
 // The bureau: the tender in hand, the money and standing, the chief
 // engineer, the prototype shop and the army's decision. It draws into the
 // design office's panel and keeps the career between visits.
-import { officeSound } from '../audio/gameSound'
 import { ADVISOR_MODES, type AdvisorMode } from '../data/advisor'
 import { BODIES } from '../data/career'
 import { CUSTOMER_IDS, CUSTOMERS, EXPORT_DESK, NEED_IDS, NEED_KINDS, type CustomerId, type NeedId } from '../data/export'
@@ -34,6 +33,7 @@ import {
   axesLine, bidLine, bidderName, blockLine, failedLine, mark, revisionsLine, standingChanges, standingLine, verdictLine,
 } from '../ui/careerWords'
 import { track } from '../ui/analytics'
+import { showDecision } from '../ui/decisionMoment'
 import { el } from '../ui/dom'
 import {
   askText, complaintText, exerciseLine, feeLine, fittedLine, fleetLine, lessonLines, productionLines, productionSummary,
@@ -57,6 +57,8 @@ export interface BureauOptions {
   load: (spec: VehicleSpec) => void
   /** The career has moved on to another tender, or research is done: the office works to new limits from now on. */
   tender: (tender: Tender) => void
+  /** Bring one of this page's sections (its `data-key`) to the top of the screen. */
+  show: (key: string) => void
   /** Draw the panel again: something here has changed. */
   redraw: () => void
 }
@@ -234,6 +236,7 @@ export function createBureau(options: BureauOptions): Bureau {
 
   function drawAdvisor(spec: VehicleSpec): HTMLElement {
     const box = el('section', 'bu')
+    box.dataset.key = 'advisor'
     box.append(el('h3', 'ds-group-title', A.heading), el('p', 'ctl-note', fill(A.about, { name: A.name })))
 
     const modes = el('div', 'seg')
@@ -294,6 +297,7 @@ export function createBureau(options: BureauOptions): Bureau {
   function drawShop(spec: VehicleSpec): HTMLElement {
     const S = C.build
     const box = el('section', 'bu')
+    box.dataset.key = 'shop'
     box.append(el('h3', 'ds-group-title', S.heading), el('p', 'ctl-note', S.about))
     if (career.outcome) {
       box.append(el('p', 'ctl-note', S.blocks.decided))
@@ -366,6 +370,7 @@ export function createBureau(options: BureauOptions): Bureau {
   function drawPrototypes(): HTMLElement {
     const M = C.marks
     const box = el('section', 'bu')
+    box.dataset.key = 'prototypes'
     box.append(el('h3', 'ds-group-title', M.heading))
     if (career.prototypes.length === 0) {
       box.append(el('p', 'ctl-note', M.none))
@@ -399,10 +404,12 @@ export function createBureau(options: BureauOptions): Bureau {
         if (armed === prototype.no) {
           item.append(el('p', 'bu-busy', M.deciding))
           later(() => {
-            officeSound('stamp')
             keep(enterTender(career, prototype.no))
             const decided = career.outcome
-            if (decided) track('tender_decided', { won: decided.won, place: decided.place, year: tenderOf(career).year })
+            if (decided) {
+              track('tender_decided', { won: decided.won, place: decided.place, year: tenderOf(career).year })
+              showDecision(decided, () => options.show('decision'))
+            }
             deciding = false
             armed = null
           })
@@ -428,6 +435,7 @@ export function createBureau(options: BureauOptions): Bureau {
     if (!outcome) return null
     const D = C.decision
     const box = el('section', 'bu')
+    box.dataset.key = 'decision'
     box.append(
       el('h3', 'ds-group-title', D.heading),
       el('p', outcome.won ? 'bu-verdict bu-verdict-won' : 'bu-verdict', verdictLine(outcome)),

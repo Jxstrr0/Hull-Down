@@ -62,6 +62,15 @@ then the shared row **Saves** (a dot from the menu's Saves card count), **Settin
 and **Help**, in that order, and the studio line. No Supporter line while the game is unlisted.
 Keep new start-screen buttons in the extras, never in the shared row.
 
+## First shoot and feel (1.14.0.0, Kelbo, 22 December 2026)
+
+A career that has not started opens on the coached night shoot (`src/ui/firstShoot.ts`), once a phone:
+`hulldown.firstShoot` is this phone's own key, never in a save, a code or the cloud copy. It runs the real
+range, and the sight it fits goes on the real drawing board. Stamps, jolts and buzzes are `src/ui/feel.ts`,
+the decision read out is `src/ui/decisionMoment.ts`, styles `src/ui/feel.css`, numbers `src/data/feel.ts`:
+looks, touch and sound only, never the sim, and off (jolt, buzz) with reduced motion. A new step of the
+first-contract guide on the Bureau tab needs its section in `GUIDE_SECTIONS`.
+
 ## Rules for code
 
 - `src/sim/` imports only from `src/sim/` and `src/data/`. No DOM, no

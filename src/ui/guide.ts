@@ -13,7 +13,7 @@ const STAGES = 4
 
 export type GuideAction = 'part' | 'faults' | 'bureau' | null
 
-/** Where the step's button goes. The last two steps are read on the Bureau tab itself. */
+/** Where the step's button goes. On the Bureau tab it is the section the step is done in (GUIDE_SECTIONS). */
 export function guideAction(step: GuideStep): GuideAction {
   if (step === 'night') return 'part'
   if (step === 'faults') return 'faults'
@@ -29,15 +29,11 @@ export function guideText(state: GuideState): string {
 }
 
 export function guideActionLabel(step: GuideStep): string {
-  if (step === 'night') return G.steps.night.action
-  if (step === 'faults') return G.steps.faults.action
-  return G.toBureau
+  return G.steps[step].action
 }
 
 export interface GuideOptions {
   hidden: boolean
-  /** True when the Bureau tab is the page showing: its button is left off. */
-  onBureau: boolean
   go: (action: GuideAction) => void
   hide: (hidden: boolean) => void
 }
@@ -62,7 +58,7 @@ export function renderGuide(state: GuideState, options: GuideOptions): HTMLEleme
   box.append(el('p', 'guide-heading', G.heading), el('h3', 'guide-title', guideTitle(state)), el('p', 'guide-text', guideText(state)))
   const row = el('div', 'guide-actions')
   const action = guideAction(state.step)
-  if (action && !(action === 'bureau' && options.onBureau)) {
+  if (action) {
     const go = button('guide:go', guideActionLabel(state.step), 'btn')
     go.addEventListener('click', () => options.go(action))
     row.append(go)
