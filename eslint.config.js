@@ -24,6 +24,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Drives a browser from Node, so it speaks both.
+    files: ['art/**/*.{mjs,ts}'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     // The service worker runs in its own kind of browser context.
     files: ['scripts/sw.template.js'],
     languageOptions: { globals: globals.serviceworker },

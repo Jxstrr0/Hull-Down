@@ -1,5 +1,5 @@
-// The two looks of the design office. Paper is the default (decided by Kelbo,
-// plan section 16 Q7); blueprint is the dark option.
+// The two sheets the drawing can lie on in the olive office: pale paper (the
+// default, plan section 16 Q7) or a blueprint.
 export type Theme = 'paper' | 'blueprint'
 
 export const THEME_KEY = 'hulldown.theme'
@@ -24,7 +24,7 @@ export function loadTheme(): Theme {
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'paper' ? '#e9ece6' : '#12305a')
+  if (meta) meta.setAttribute('content', '#272d1f')
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch {

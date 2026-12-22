@@ -29,7 +29,7 @@ function ring(x: number, z: number, radiusX: number, radiusZ: number, sides: num
   })
 }
 
-/** A conifer: a cone that starts a little way up, so it reads as standing on a trunk. */
+/** A conifer: two skirts of branches, the lower starting a little way up, so it reads as standing on a trunk. */
 function tree(x: number, z: number, heightM: number, colour: string, turn: number): SceneryItem {
   const t = S.tree
   const wide = heightM * t.widthShare
@@ -39,6 +39,8 @@ function tree(x: number, z: number, heightM: number, colour: string, turn: numbe
       kind: 'loft',
       rings: [
         { y: heightM * t.skirtShare, corners: ring(x, z, wide, wide, t.sides, turn) },
+        { y: heightM * t.waistShare, corners: ring(x, z, wide * 0.42, wide * 0.42, t.sides, turn) },
+        { y: heightM * (t.waistShare - 0.03), corners: ring(x, z, wide * 0.72, wide * 0.72, t.sides, turn) },
         { y: heightM, corners: ring(x, z, 0.05, 0.05, t.sides, turn) },
       ],
     },
@@ -65,6 +67,22 @@ function woods(args: SceneryArgs, side: 1 | -1): SceneryItem[] {
   return out
 }
 
+/** One low hill, rounded off in three steps. */
+function hill(x: number, z: number, longM: number, wideM: number, highM: number): SceneryItem {
+  const h = S.hills
+  return {
+    colour: h.colour,
+    solid: {
+      kind: 'loft',
+      rings: [
+        { y: -1, corners: ring(x, z, longM, wideM, h.sides, 0) },
+        { y: highM * 0.6, corners: ring(x, z, longM * 0.6, wideM * 0.6, h.sides, 0) },
+        { y: highM, corners: ring(x, z, longM * 0.22, wideM * 0.22, h.sides, 0) },
+      ],
+    },
+  }
+}
+
 /** Low hills along the skyline, beyond the woods. */
 function hills(args: SceneryArgs): SceneryItem[] {
   const h = S.hills
@@ -77,17 +95,7 @@ function hills(args: SceneryArgs): SceneryItem[] {
       const z = side * (h.fromM + unit(S.seed, 7, key, 1) * (h.toM - h.fromM))
       const long = h.lengthM * (0.6 + 0.4 * unit(S.seed, 7, key, 2))
       const high = h.heightM * (0.5 + 0.5 * unit(S.seed, 7, key, 3))
-      out.push({
-        colour: h.colour,
-        solid: {
-          kind: 'loft',
-          rings: [
-            { y: -1, corners: ring(x, z, long, long * 0.45, h.sides, 0) },
-            { y: high * 0.6, corners: ring(x, z, long * 0.6, long * 0.27, h.sides, 0) },
-            { y: high, corners: ring(x, z, long * 0.22, long * 0.1, h.sides, 0) },
-          ],
-        },
-      })
+      out.push(hill(x, z, long, long * 0.45, high))
     }
   }
   return out
@@ -131,6 +139,37 @@ function flags(args: SceneryArgs): SceneryItem[] {
         { colour: f.cloth, solid: { kind: 'box', size: { x: f.longM, y: f.highM, z: f.thickM }, at: { x: x - f.longM / 2, y: f.poleHighM - f.highM / 2, z } } },
       )
     }
+  }
+  return out
+}
+
+/**
+ * What closes in a battlefield: woods just past its edges and hills behind them, so the open ground
+ * does not run to a bare line. The field is `wideM` by `deepM`, its middle at the middle of the scene.
+ */
+export function battleHorizon(wideM: number, deepM: number, density = 1): SceneryItem[] {
+  const b = S.horizon
+  const out: SceneryItem[] = []
+  /** A spot `share` of the way round the field, this far out past its edge. */
+  const spot = (share: number, outM: number): { x: number; z: number } => {
+    const angle = share * 2 * Math.PI
+    const x = Math.cos(angle), z = Math.sin(angle)
+    const edge = Math.min(wideM / 2 / Math.max(Math.abs(x), 1e-6), deepM / 2 / Math.max(Math.abs(z), 1e-6))
+    return { x: x * (edge + outM), z: z * (edge + outM) }
+  }
+  const trees = Math.round(b.trees * density)
+  for (let i = 0; i < trees; i++) {
+    // They stand in clumps, with gaps between.
+    const clump = Math.floor(unit(S.seed, 11, i, 0) * b.clumps)
+    const at = spot((clump + unit(S.seed, 11, clump, 9) + b.spread * unit(S.seed, 11, i, 1)) / b.clumps, b.woodFromM + unit(S.seed, 11, i, 2) * b.woodDeepM)
+    const heightM = b.treeMinM + unit(S.seed, 11, i, 3) * (b.treeMaxM - b.treeMinM)
+    out.push(tree(at.x, at.z, heightM, S.treeColours[i % S.treeColours.length]!, unit(S.seed, 11, i, 4) * Math.PI))
+  }
+  for (let i = 0; i < b.hills; i++) {
+    const at = spot((i + 0.6 * unit(S.seed, 12, i, 0)) / b.hills, b.hillFromM + unit(S.seed, 12, i, 1) * b.hillDeepM)
+    const long = b.hillLongM * (0.6 + 0.4 * unit(S.seed, 12, i, 2))
+    const high = b.hillHighM * (0.45 + 0.55 * unit(S.seed, 12, i, 3))
+    out.push(hill(at.x, at.z, long, long * 0.7, high))
   }
   return out
 }

@@ -19,8 +19,10 @@ the plan names these fonts.
 | `public/icons/icon.svg` | Hull Down icon, drawn for this game. |
 | `public/icons/icon-192.png` | The same icon as a picture, for the home screen. |
 | `public/icons/icon-512.png` | The same icon, larger. |
-| `public/icons/icon-maskable-512.png` | The same icon on square paper, for phones that cut icons to their own shape. |
-| `public/icons/apple-touch-icon.png` | The same icon on square paper, for the iPhone home screen. |
+| `public/icons/icon-maskable-512.png` | The same icon on a full square, for phones that cut icons to their own shape. |
+| `public/icons/apple-touch-icon.png` | The same icon on a full square, for the iPhone home screen. |
+| `src/assets/start-range.webp` | The start screen's picture: the game's own tank and range, drawn by `art/pictures/make.mjs`. |
+| `public/og.jpg` | The link preview, from the same scene and script. |
 | `public/sketches/gun-rifled100.png` | Sketch of the 100 mm gun, modelled and drawn in Blender for this game (`art/part-sketches.py`). |
 | `public/sketches/gun-smooth115.png` | Sketch of the 115 mm gun, made the same way. |
 | `public/sketches/gun-smooth125.png` | Sketch of the 125 mm gun, made the same way. |
@@ -102,6 +104,7 @@ the plan names these fonts.
 
 | Package | Font | Authors | Source | Licence | Changes |
 | --- | --- | --- | --- | --- | --- |
+| `@fontsource/big-shoulders-stencil` | Big Shoulders Stencil | The Big Shoulders Project Authors | https://github.com/xotypeco/big_shoulders | SIL OFL 1.1 | None |
 | `@fontsource/archivo-narrow` | Archivo Narrow | The Archivo Narrow Project Authors | https://github.com/Omnibus-Type/ArchivoNarrow | SIL OFL 1.1 | None |
 | `@fontsource/archivo` | Archivo | The Archivo Project Authors | https://github.com/Omnibus-Type/Archivo | SIL OFL 1.1 | None |
 | `@fontsource/spline-sans-mono` | Spline Sans Mono | The Spline Sans Mono Project Authors | https://github.com/SorkinType/SplineSansMono | SIL OFL 1.1 | None |

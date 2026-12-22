@@ -1,5 +1,6 @@
 import '@fontsource/archivo-narrow/latin-600.css'
 import '@fontsource/archivo-narrow/latin-700.css'
+import '@fontsource/big-shoulders-stencil/latin-800.css'
 import '@fontsource/archivo/latin-400.css'
 import '@fontsource/archivo/latin-600.css'
 import '@fontsource/spline-sans-mono/latin-400.css'

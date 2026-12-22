@@ -16,6 +16,7 @@ export type CreditGroup = (typeof CREDIT_GROUPS)[number]
 
 export const CREDITS: Record<CreditGroup, readonly Credit[]> = {
   fonts: [
+    { id: '@fontsource/big-shoulders-stencil', title: 'Big Shoulders Stencil', by: 'The Big Shoulders Project Authors', licence: 'SIL OFL 1.1', source: 'https://github.com/xotypeco/big_shoulders' },
     { id: '@fontsource/archivo-narrow', title: 'Archivo Narrow', by: 'The Archivo Narrow Project Authors', licence: 'SIL OFL 1.1', source: 'https://github.com/Omnibus-Type/ArchivoNarrow' },
     { id: '@fontsource/archivo', title: 'Archivo', by: 'The Archivo Project Authors', licence: 'SIL OFL 1.1', source: 'https://github.com/Omnibus-Type/Archivo' },
     { id: '@fontsource/spline-sans-mono', title: 'Spline Sans Mono', by: 'The Spline Sans Mono Project Authors', licence: 'SIL OFL 1.1', source: 'https://github.com/SorkinType/SplineSansMono' },
