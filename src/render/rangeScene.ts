@@ -3,7 +3,7 @@
 // when the player first asks to watch a run, never before.
 import {
   BoxGeometry, BufferGeometry, Color, DataTexture, ExtrudeGeometry, Float32BufferAttribute,
-  Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Quaternion, RepeatWrapping,
+  Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial,
   Scene, Shape, SphereGeometry, SRGBColorSpace, Vector3, Vector4, WebGLRenderer, type Material, type Texture,
 } from 'three'
 import { grained, openDaylight, shaded } from './daylight'
@@ -394,6 +394,36 @@ export class Kit {
     return new Mesh(geometry, material)
   }
 
+  /** A burst of fire: white hot in the middle, `colour` further out, and gone at the edge. For round shapes. */
+  fireball(geometry: BufferGeometry, colour: string): Mesh {
+    this.geometries.push(geometry)
+    const key = `fireball/${colour}`
+    let material = this.materials.get(key)
+    if (!material) {
+      material = new ShaderMaterial({
+        transparent: true, depthWrite: false, fog: false,
+        uniforms: { colour: { value: new Color(colour) }, edge: { value: new Color(RENDER.colours.flashEdge) } },
+        vertexShader: `varying vec3 vN, vV;
+        void main() {
+          vec4 at = modelViewMatrix * vec4(position, 1.0);
+          vN = normalMatrix * normal;
+          vV = -at.xyz;
+          gl_Position = projectionMatrix * at;
+        }`,
+        fragmentShader: `varying vec3 vN, vV;
+        uniform vec3 colour, edge;
+        void main() {
+          float facing = abs(dot(normalize(vN), normalize(vV)));
+          vec3 fire = mix(edge, mix(colour, vec3(1.0), smoothstep(0.7, 1.0, facing)), smoothstep(0.2, 0.75, facing));
+          gl_FragColor = vec4(fire, smoothstep(0.0, 0.6, facing));
+          #include <colorspace_fragment>
+        }`,
+      })
+      this.materials.set(key, material)
+    }
+    return new Mesh(geometry, material)
+  }
+
   /** A strip of ground that follows a line seen from the side, this wide across the range. */
   ribbon(line: Point[], widthM: number, liftM: number, colour: string): Mesh {
     const places: number[] = []
@@ -657,7 +687,7 @@ function shootShow(kit: Kit, scene: Scene, run: GunneryRun, fire: Fire, shape: T
   }))
   for (const mark of marks) scene.add(mark.hit, mark.miss)
   const tracer = kit.glow(new BoxGeometry(k.tracerLongM, k.tracerThickM, k.tracerThickM), c.tracer)
-  const flash = kit.glow(new SphereGeometry(1, 8, 8), c.flash)
+  const flash = kit.fireball(new SphereGeometry(1, 16, 12), c.flash)
   scene.add(tracer, flash)
 
   const reach = RANGE.gunnery.plotM

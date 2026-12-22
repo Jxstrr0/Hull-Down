@@ -157,11 +157,11 @@ export function buildBattleStage(kit: Kit, battle: BattleResult, mine: TankLook,
     setMud(group, battleMud(battle.ground))
     setWear(group, battleWear())
     const turret = group.getObjectByName(TURRET) ?? null
-    const flash = kit.glow(new SphereGeometry(K.flashM, 6, 4), c.flash)
+    const flash = kit.fireball(new SphereGeometry(K.flashM, 16, 12), c.flash)
     flash.position.set(shape.gun.rootXM - shape.turret.xM + shape.gun.lengthM, shape.gun.yM, 0)
     flash.visible = false
     ;(turret ?? group).add(flash)
-    const strike = kit.glow(new SphereGeometry(K.strikeM, 6, 4), c.tracer)
+    const strike = kit.fireball(new SphereGeometry(K.strikeM, 16, 12), c.tracer)
     strike.position.set(0, shape.gun.yM, 0)
     strike.visible = false
     const screen = kit.mesh(new SphereGeometry(K.screenM, 8, 6), c.post, 0.55)
