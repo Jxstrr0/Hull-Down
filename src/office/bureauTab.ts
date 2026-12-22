@@ -172,6 +172,7 @@ export function createBureau(options: BureauOptions): Bureau {
     const tender = tenderOf(career)
     const words = STRINGS.tenders[tenderIdOf(career)]
     const box = el('section', 'bu')
+    box.dataset.key = 'tender'
     box.append(
       el('h3', 'ds-group-title', fill(T.heading, { year: String(tender.year), name: words.name })),
       el('p', 'ctl-note', words.brief),
@@ -439,8 +440,10 @@ export function createBureau(options: BureauOptions): Bureau {
     box.append(
       el('h3', 'ds-group-title', D.heading),
       el('p', outcome.won ? 'bu-verdict bu-verdict-won' : 'bu-verdict', verdictLine(outcome)),
-      el('h4', 'bu-sub', D.order),
     )
+    if (outcome.won) box.append(el('p', 'ctl-note', D.nextWon))
+    // Above the order of merit, so the way on is in sight with the result.
+    box.append(...drawOnward(), el('h4', 'bu-sub', D.order))
     const order = el('ol', 'bu-order')
     outcome.bids.forEach((line, index) => {
       const item = el('li', line.who === 'bureau' ? 'bu-bid bu-bid-mine' : 'bu-bid')
@@ -456,16 +459,17 @@ export function createBureau(options: BureauOptions): Bureau {
     const changes = el('ul', 'bu-changes')
     for (const change of standingChanges(outcome)) changes.append(el('li', 'bu-change', change.text))
     box.append(changes)
-    if (outcome.won) box.append(el('p', 'ctl-note', D.nextWon))
-    if (!tendersLeft(career)) {
-      box.append(el('p', 'ctl-note', D.next))
-      return box
-    }
-    // The next tender: tap twice, since the prototypes stay behind.
-    const after = TENDERS[TENDER_IDS[career.tenderNo + 1]!]
-    const words = STRINGS.tenders[TENDER_IDS[career.tenderNo + 1]!]
-    box.append(el('p', 'ctl-note', fill(D.onward, { year: String(after.year), name: words.name, grant: money(after.grantKr) })))
-    const go = button('bureau:next', nextArmed ? D.goConfirm : fill(D.go, { year: String(after.year) }), nextArmed ? 'btn btn-armed' : 'btn')
+    return box
+  }
+
+  /** What comes after the decision: the button that goes on to the next tender, or word that this was the last. */
+  function drawOnward(): HTMLElement[] {
+    const D = C.decision
+    if (!tendersLeft(career)) return [el('p', 'ctl-note', D.next)]
+    // Tap twice, since the prototypes stay behind.
+    const after = TENDER_IDS[career.tenderNo + 1]!
+    const { year, grantKr } = TENDERS[after]
+    const go = button('bureau:next', nextArmed ? D.goConfirm : fill(D.go, { year: String(year) }), nextArmed ? 'btn btn-armed' : 'btn')
     go.addEventListener('click', () => {
       if (!nextArmed) {
         nextArmed = true
@@ -479,9 +483,9 @@ export function createBureau(options: BureauOptions): Bureau {
       askedKey = ''
       keep(nextTender(career))
       options.redraw()
+      options.show('tender')
     })
-    box.append(go)
-    return box
+    return [el('p', 'ctl-note', fill(D.onward, { year: String(year), name: STRINGS.tenders[after].name, grant: money(grantKr) })), go]
   }
 
   /** A row of choices, one of them on. */
@@ -945,10 +949,13 @@ export function createBureau(options: BureauOptions): Bureau {
     const box = el('div', 'bureau')
     const decision = drawDecision()
     if (decision) box.append(decision)
+    // A tender still open comes before the tanks in service; a decided one after them.
+    else box.append(drawTender())
     box.append(...drawService(spec))
     const desk = drawExport(spec)
     if (desk) box.append(desk)
-    box.append(drawTender(), drawIntel(), drawBureau())
+    if (decision) box.append(drawTender())
+    box.append(drawIntel(), drawBureau())
     const lab = drawResearch()
     if (lab) box.append(lab)
     box.append(drawAdvisor(spec), drawShop(spec), drawPrototypes(), drawArchive(), drawRestart())
