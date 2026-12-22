@@ -125,7 +125,11 @@ export function startScreen({ office, openMenu }: StartOptions): HTMLElement {
   const main = el('button', 'st-main')
   main.type = 'button'
   main.append(el('strong', '', started(career) ? S.continue : S.start), el('small', '', started(career) ? whereLine(career) : S.startSub))
-  main.addEventListener('click', go(() => track('game_started', { how: started(career) ? 'continue' : 'new', first: !started(career) })))
+  main.addEventListener('click', go(() => {
+    track('game_started', { how: started(career) ? 'continue' : 'new', first: !started(career) })
+    // A career that has not started opens on the coached night shoot, once (src/ui/firstShoot.ts).
+    if (!started(career)) office.firstShoot()
+  }))
 
   // This game's extras: its other pages.
   const extras = el('div', 'st-extras')

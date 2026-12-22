@@ -20,7 +20,9 @@ import { el } from '../ui/dom'
 import { drawFolds, type FoldState } from '../ui/fold'
 import { pageTextOf, renderGlossary, type GlossaryState } from '../ui/glossary'
 import { renderGuide } from '../ui/guide'
-import { GUIDE } from '../data/guide'
+import { GUIDE, GUIDE_SECTIONS } from '../data/guide'
+import { FIRST_SHOOT } from '../data/feel'
+import { firstShootDue, openFirstShoot } from '../ui/firstShoot'
 import { fixed, money, signed, signedMoney } from '../ui/format'
 import {
   CONTROLS, fixTarget, preview, type ChoiceControl, type Control, type ControlId, type NumberControl,
@@ -104,6 +106,8 @@ export interface Office {
   savesCard: () => SavesCard
   /** Show the Saves tab with one of its rows open: On this phone, Backup code or Cloud backup. */
   openSaves: (row: 'slots' | 'code' | 'cloud') => void
+  /** On a first visit: the coached night shoot, before the office. Nothing where it has been seen or does not fit the design. */
+  firstShoot: () => void
   /** The career in hand, for the menu's Longlight Passport button. */
   career: () => Career
 }
@@ -335,6 +339,7 @@ export function renderDesignScreen(first: Tender): Office {
       drawTabs()
       drawBlueprint()
     },
+    show: showSection,
     redraw: () => {
       // The guide sits on every page and follows the career.
       if (tab === 'bureau' || bureau.career().tenderNo === GUIDE.tenderNo) drawPanel()
@@ -395,6 +400,11 @@ export function renderDesignScreen(first: Tender): Office {
   function showTab(): void {
     if (panel.querySelector('.ctl-flag')) return
     panel.querySelector<HTMLElement>(`[data-key="open:sys:${tab}"]`)?.scrollIntoView({ block: 'start' })
+  }
+
+  /** Bring a section of the open page to the top of the screen. */
+  function showSection(key: string): void {
+    panel.querySelector<HTMLElement>(`[data-key="${key}"]`)?.scrollIntoView({ block: 'start' })
   }
 
   /** Open a control's tab and mark the control. */
@@ -913,7 +923,7 @@ export function renderDesignScreen(first: Tender): Office {
   function drawTrials(): HTMLElement {
     const T = O.trials
     const box = el('div', 'trials')
-    box.append(el('h3', 'ds-group-title', T.title), el('p', 'ctl-note', T.about))
+    box.append(el('h3', 'ds-group-title', T.title))
     if (sheet.issues.some((issue) => issue.severity === 'error')) {
       const toFaults = actionButton('to-faults', T.toFaults)
       toFaults.addEventListener('click', () => {
@@ -930,6 +940,8 @@ export function renderDesignScreen(first: Tender): Office {
       send.addEventListener('click', openRange)
       box.append(send)
     }
+    // The button first: what the tests are is there to read, not to scroll past.
+    box.append(el('p', 'ctl-note', T.about))
     const E = STRINGS.duel.entry
     const duels = el('section', 'protos')
     duels.append(el('h3', 'ds-group-title', E.title), el('p', 'ctl-note', fill(E.about, { n: String(DUEL.runs) })))
@@ -1331,7 +1343,6 @@ export function renderDesignScreen(first: Tender): Office {
     if (!state) return null
     return renderGuide(state, {
       hidden: guideHidden,
-      onBureau: tab === 'bureau',
       go: (action) => {
         if (action === 'part') {
           goToPart(GUIDE.part)
@@ -1342,6 +1353,7 @@ export function renderDesignScreen(first: Tender): Office {
         drawTabs()
         drawPanel()
         showTab()
+        if (state.step in GUIDE_SECTIONS) showSection(GUIDE_SECTIONS[state.step as keyof typeof GUIDE_SECTIONS])
       },
       hide: (hidden) => {
         guideHidden = hidden
@@ -1463,8 +1475,11 @@ export function renderDesignScreen(first: Tender): Office {
     const page = pageOf(tab)
     if (page === 'trials') parts.push(drawTrials())
     else if (page === 'bureau') {
-      parts.push(daily.draw(), drawSandbox())
-      parts.push(daily.on() ? el('p', 'ctl-note', STRINGS.daily.waits) : sandbox.on ? el('p', 'ctl-note', O.sandbox.waits) : bureau.draw())
+      const extras = [daily.draw(), drawSandbox()]
+      const career = daily.on() ? el('p', 'ctl-note', STRINGS.daily.waits) : sandbox.on ? el('p', 'ctl-note', O.sandbox.waits) : bureau.draw()
+      // On the first contract the contract comes first; the challenge and the sandbox can wait at the foot.
+      if (guide && !guideHidden) parts.push(career, ...extras)
+      else parts.push(...extras, career)
     }
     else if (page === 'saves') parts.push(...drawSaves())
     else for (const id of SYSTEMS) parts.push(drawSystem(id))
@@ -1515,6 +1530,24 @@ export function renderDesignScreen(first: Tender): Office {
     showTab()
   }
 
+  function firstShoot(): void {
+    const old = BASELINE_SPEC.fireControl.night
+    if (sandbox.on || daily.on() || spec.fireControl.night !== old || !firstShootDue(storage)) return
+    const fit = (s: VehicleSpec): void => { s.fireControl.night = FIRST_SHOOT.sight }
+    openFirstShoot({
+      storage,
+      limits,
+      marks,
+      projectNo: design.projectNo,
+      paint: paintOf(design),
+      graphics: graphicsLink,
+      board: () => ({ spec, sheet }),
+      trade: deltaText(preview(spec, limits, sheet, fit)),
+      fit: () => commit(fit),
+      done: () => root.querySelector<HTMLElement>('[data-key="guide:go"]')?.focus({ preventScroll: true }),
+    })
+  }
+
   return {
     root,
     openTab,
@@ -1528,6 +1561,7 @@ export function renderDesignScreen(first: Tender): Office {
       saves.quiet()
       openTab('saves')
     },
+    firstShoot,
     career: () => bureau.career(),
   }
 }

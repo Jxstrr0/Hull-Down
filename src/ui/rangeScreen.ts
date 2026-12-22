@@ -15,10 +15,11 @@ import { VIEWS, type ViewId } from '../render/director'
 import type { RangeView, RunSource } from '../render/rangeScene'
 import type { ReelFrame } from '../render/shootReel'
 import { createRunOfficer, createShootEar, createShootOfficer, droneAt, voiceOf } from '../audio/cues'
-import { sound } from '../audio/gameSound'
+import { officeSound, sound } from '../audio/gameSound'
 import { afterActionCard } from './afterAction'
 import { armourCards } from './armourCards'
 import { el } from './dom'
+import { jolt, momentOfCue, stampOver } from './feel'
 import { onHold } from './hold'
 import { fixed } from './format'
 import { placeOf } from './gunneryAdvice'
@@ -200,6 +201,8 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
   // One run is watched at a time. The 3D code is fetched the first time it is asked for.
   const V = R.view
   let closeView = (): void => {}
+  /** What the report made of a run that can be watched, for the stamp at its end. */
+  let passedTest = (_test: RunSource['test']): boolean => false
 
   /** A breakdown in a few words, for the caption on the 3D view. The report has the long form. */
   const haltText = (event: EnduranceEvent): string => {
@@ -372,7 +375,11 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
             sound.air()
           }
           if ('fire' in source && frame.shoot) {
-            for (const cue of ear.hear(source.run, frame.shoot, playing)) sound.cue(cue, { calibreMm: voice.calibreMm })
+            for (const cue of ear.hear(source.run, frame.shoot, playing)) {
+              sound.cue(cue, { calibreMm: voice.calibreMm })
+              const moment = momentOfCue(cue)
+              if (moment) jolt(stage, moment)
+            }
             for (const line of officer.hear(source.run, frame.shoot, playing)) sound.say(line)
           } else {
             for (const line of driveOfficer.hear(frame.timeS, playing, frame.lapse?.event ?? null)) sound.say(line)
@@ -384,7 +391,10 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
             readout.textContent = fill(V.lapseReadout, { time: hours(lapse.hours), km, leg: R.endurance.legShort[leg.id] })
             scrub.setAttribute('aria-valuetext', fill(V.lapseValue, { km, total: String(source.run.lengthKm) }))
             const words = lapse.event ? haltText(lapse.event) : lapse.done && source.run.finished ? fill(V.lapseDone, { km }) : ''
-            if (caption.textContent !== words) caption.textContent = words
+            if (caption.textContent !== words) {
+              caption.textContent = words
+              if (lapse.event && playing) jolt(stage, 'break')
+            }
             caption.hidden = words === ''
             return
           }
@@ -406,6 +416,10 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
         },
         onState: (state) => {
           playing = state.playing
+          if (state.ended) {
+            const passed = passedTest(test)
+            stampOver(stage, passed, passed ? R.passed : R.failed)
+          }
           if (heldWhilePlaying) return
           toggle.textContent = state.playing ? V.pause : state.ended ? V.again : V.play
         },
@@ -473,6 +487,7 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
   root.append(head, waiting)
 
   const drawReport = (report: RangeReport): void => {
+    passedTest = (test) => (test === 'acceleration' || test === 'obstacles' || test === 'endurance' ? report[test] : report.gunnery[test]).passed
     const summary = el('p', `rg-summary ${report.passes === report.tests ? 'rg-pass' : 'rg-fail'}`,
       fill(R.summary, { passes: String(report.passes), tests: String(report.tests) }))
 
@@ -648,6 +663,20 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
       root.append(debrief)
     }
     root.append(el('p', 'ds-note', R.note))
+
+    // The report is long: under the summary, a button to each test that failed.
+    const jumps = el('div', 'rg-jumps')
+    jumps.setAttribute('role', 'group')
+    jumps.setAttribute('aria-label', R.failedLabel)
+    for (const failed of root.querySelectorAll<HTMLElement>('.rg-card:has(> .rg-card-head > .rg-fail)')) {
+      const jump = el('button', 'btn', fill(R.toFailed, { test: failed.querySelector('.rg-card-title')?.textContent ?? '' }))
+      jump.type = 'button'
+      jump.addEventListener('click', () => failed.scrollIntoView({ block: 'start' }))
+      jumps.append(jump)
+    }
+    if (jumps.childElementCount > 0) summary.after(jumps)
+    summary.classList.add('feel-fresh')
+    officeSound('stamp')
   }
 
   // The tests run on another thread, so a long trial never freezes the page.

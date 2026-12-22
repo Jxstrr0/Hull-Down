@@ -55,7 +55,7 @@ export interface CueLayer {
 export const VOICE_LINE_IDS = ['rangeClear', 'targetUp', 'hit', 'missShort', 'missOver', 'missLeft', 'missRight', 'noShot', 'notSeen', 'jam', 'ceaseFire', 'breakdown'] as const
 export type VoiceLineId = (typeof VOICE_LINE_IDS)[number]
 
-export const CUE_IDS = ['gun', 'hit', 'miss', 'short', 'ricochet', 'held', 'pierce', 'tap', 'pencil', 'stamp', 'warn'] as const
+export const CUE_IDS = ['gun', 'hit', 'miss', 'short', 'ricochet', 'held', 'pierce', 'tap', 'pencil', 'stamp', 'warn', 'won', 'lost'] as const
 export type CueId = (typeof CUE_IDS)[number]
 
 export const AUDIO = {
@@ -262,6 +262,17 @@ export const AUDIO = {
     warn: [
       { kind: 'tone', wave: 'triangle', fromHz: 440, toHz: 438, attackS: 0.01, decayS: 0.16, gain: 0.5 },
       { kind: 'tone', wave: 'triangle', fromHz: 349, toHz: 347, attackS: 0.01, decayS: 0.28, gain: 0.5, delayS: 0.14 },
+    ],
+    // A trial passed or a contract won: three brass notes going up, after the stamp.
+    won: [
+      { kind: 'tone', wave: 'triangle', fromHz: 392, toHz: 392, attackS: 0.01, decayS: 0.2, gain: 0.45, delayS: 0.16 },
+      { kind: 'tone', wave: 'triangle', fromHz: 494, toHz: 494, attackS: 0.01, decayS: 0.2, gain: 0.45, delayS: 0.3 },
+      { kind: 'tone', wave: 'triangle', fromHz: 587, toHz: 587, attackS: 0.01, decayS: 0.7, gain: 0.5, delayS: 0.44 },
+    ],
+    // Failed, or beaten: two low notes going down, after the stamp.
+    lost: [
+      { kind: 'tone', wave: 'triangle', fromHz: 247, toHz: 245, attackS: 0.01, decayS: 0.25, gain: 0.5, delayS: 0.16 },
+      { kind: 'tone', wave: 'triangle', fromHz: 185, toHz: 180, attackS: 0.01, decayS: 0.6, gain: 0.55, delayS: 0.36 },
     ],
   } satisfies Record<CueId, CueLayer[]>,
 
