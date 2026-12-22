@@ -2,8 +2,7 @@
 // sim has already run by the time any of this is used.
 export const RENDER = {
   colours: {
-    sky: '#aeb7bd',
-    ground: '#8b8c62',
+    ground: '#7f8755',
     mud: '#5b4a3a',
     /** The floor and far end of the trench: dark, so the cut reads as a hole. */
     pit: '#3b382f',
@@ -18,22 +17,14 @@ export const RENDER = {
     /** Broken ground with no made track, on the last leg of the endurance run. */
     rut: '#77724f',
     smoke: '#2c2c2a',
-    sun: '#ffffff',
     /** The firing range: the target board, a round in the air, the flash at the muzzle, and where a round landed. */
     board: '#e9ece6',
     boardMark: '#2f3429',
     tracer: '#ffd98a',
-    flash: '#fff3c4',
+    flash: '#ffd67a',
+    flashEdge: '#e8641e',
     strikeHit: '#1f2320',
     strikeMiss: '#c2ad84',
-    nightSky: '#232a36',
-  },
-  light: {
-    /** An overcast sky: soft light from above, a little from the ground, a weak sun. */
-    skyStrength: 2.6,
-    groundTint: '#7a735f',
-    sunStrength: 2.4,
-    sunFrom: { x: -30, y: 60, z: 40 },
   },
   /** Seconds of the run played for each second watched. */
   playRate: { acceleration: 4, obstacles: 2, endurance: 1, shoot: 1 },
@@ -185,8 +176,6 @@ export const RENDER = {
     /** The mark where a round landed. One that fell short is drawn on the ground. */
     markM: 0.24,
     markFloorM: 0.15,
-    /** At night the sky and the fog go dark and the lights are turned down to this share. */
-    nightLight: 0.22,
   },
   /** A platoon battle, played back. Up to eight tanks on the ground at once. */
   /**
@@ -256,7 +245,7 @@ export const RENDER = {
     /** Seconds of battle shown in each second of watching. */
     rate: 3,
     /** The most the whole scene may hold, so a phone draws it at speed. A test builds every ground and counts. */
-    maxTriangles: 52000,
+    maxTriangles: 150000,
     maxMeshes: 260,
     theirTank: '#6d6248',
     theirTankDark: '#40392b',
@@ -301,7 +290,6 @@ export const RENDER = {
       puffs: 6, everyS: 0.55, lifeS: 3.3, upM: 0.3, fromM: 2.2, toM: 7, riseM: 15, driftM: 7, swayM: 1.5, rollRad: 2, fadeShare: 0.35,
       wind: { x: 0.8, z: 0.6 }, opacity: 0.6, burnt: '#2b2926', stopped: '#6e6a63',
     },
-    nightLight: 0.3,
   },
   /**
    * What stands round the proving ground: woods, far hills, a range tower
@@ -310,17 +298,22 @@ export const RENDER = {
    */
   scenery: {
     /** The most triangles the scenery of one range may be built from. A test counts. */
-    maxTriangles: 5200,
+    maxTriangles: 15000,
     /** Woods start this far from the middle of the lane, on the far side and on the camera's side, and are this deep. */
     farSideFromM: 26,
     nearSideFromM: 48,
     depthM: 110,
     /** One tree for every this many metres of range, each side. */
     treeEveryM: 9,
-    tree: { minHeightM: 7, maxHeightM: 15, widthShare: 0.26, skirtShare: 0.05, sides: 5 },
-    treeColours: ['#3f4a34', '#4a5638', '#36422f'],
+    tree: { minHeightM: 7, maxHeightM: 15, widthShare: 0.26, skirtShare: 0.05, waistShare: 0.5, sides: 6 },
+    treeColours: ['#3b4a31', '#4b5a36', '#33422d'],
     /** Low hills on the skyline: this many each side, this far off, this long and high at most. */
-    hills: { eachSide: 3, fromM: 190, toM: 300, lengthM: 260, heightM: 34, sides: 8, colour: '#7f8667' },
+    hills: { eachSide: 3, fromM: 190, toM: 300, lengthM: 260, heightM: 34, sides: 8, colour: '#758060' },
+    /** Round a battlefield: clumps of trees past its edges, and hills behind them. */
+    horizon: {
+      trees: 260, clumps: 17, spread: 0.7, woodFromM: 60, woodDeepM: 260, treeMinM: 14, treeMaxM: 26,
+      hills: 11, hillFromM: 420, hillDeepM: 380, hillLongM: 560, hillHighM: 95,
+    },
     /** The range tower: a cabin on four legs beside the start, on the far side. */
     tower: { alongM: -14, offM: 16, legHighM: 5, legWidthM: 0.3, cabinM: 3.4, cabinHighM: 2.4, roofM: 4.2, roofThickM: 0.25 },
     towerColours: { legs: '#55584e', cabin: '#c9c3ad', roof: '#5a3f33' },
@@ -330,7 +323,8 @@ export const RENDER = {
     seed: 4107,
   },
   /** The open ground lies a hair under the lane, so the two never fight over a pixel. */
-  ground: { sizeM: 1400, underM: 0.03 },
+  // Each side is cut into `pieces` each way: on one huge triangle the depth near the camera is too rough.
+  ground: { sizeM: 1400, underM: 0.03, pieces: 24 },
   tank: {
     /** Sides to a road wheel and to the turret. Few, so a phone draws them fast. */
     wheelSides: 10,

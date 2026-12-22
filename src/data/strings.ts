@@ -107,7 +107,7 @@ export const STRINGS = {
     },
     trials: {
       title: 'Proving ground',
-      about: 'The range runs the prototype through its tests: a standing start down the strip, a trench, a step, a mud pit and a slope, a long endurance run to see what breaks, then, at the end of the day, three shoots (halted, on the move and at night) and a loading drill. Last come the armour trial, where real rounds are fired at the plates and an after-action report follows every one of them inside, and the hull-down berm, to see how much of the tank shows over a ridge. The numbers in the design office are estimates. The range has the final word. You can watch the driving tests played back in 3D.',
+      about: 'The numbers in the design office are estimates. Out here the tank drives, digs in, shoots by day and by night, and gets shot at. The report says what failed and which part to fix.',
       send: 'Send it to the range',
       blocked: 'The shop cannot build this design yet. Fix the faults first.',
       toFaults: 'Go to the faults',
@@ -2440,9 +2440,8 @@ export const STRINGS = {
   // The start screen (1.11.0.0): the same order in every Longlight Interactive game, in the bureau's own look.
   start: {
     label: 'Start screen',
-    kicker: 'State Tank Design Bureau · Tarnovia',
-    pitch: 'Design a tank against a weight limit, watch it at trial, read the report, and fix it.',
-    drawing: 'A tank drawn from the side, in blueprint lines',
+    pitch: 'Design tanks for the Tarnovian army, then find out on the range what you got wrong.',
+    picture: 'A tank behind a grassy ridge with only its turret showing',
     continue: 'Continue',
     where: 'Tender of {year}: {name}',
     whereMoney: '{where} · {money} in hand',

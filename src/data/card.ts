@@ -5,7 +5,7 @@ export const CARD = {
   width: 1080,
   height: 1350,
   pad: 64,
-  colour: { paper: '#e9ece6', grid: '#c9d0c8', ink: '#1f3558', inkDim: '#5b6b85', pencil: '#b23a2e', stamp: '#3d6b4f' },
+  colour: { paper: '#e8e6d6', grid: '#cdcdb9', ink: '#23291b', inkDim: '#575e46', pencil: '#a5301d', stamp: '#2b6033' },
   font: {
     head: '"Archivo Narrow", "Arial Narrow", sans-serif',
     ui: 'Archivo, system-ui, sans-serif',

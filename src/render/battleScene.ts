@@ -2,9 +2,12 @@
 // fought: nothing here decides a result. This file and three.js are loaded
 // when the player first asks to watch a battle, never before.
 import {
-  BoxGeometry, Color, ConeGeometry, DirectionalLight, Euler, Quaternion, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera,
+  BoxGeometry, Color, ConeGeometry, Euler, Quaternion, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera,
   PlaneGeometry, Scene, SphereGeometry, Vector3, WebGLRenderer, type Object3D,
 } from 'three'
+import { openDaylight, shaded } from './daylight'
+import { openGrass } from './grass'
+import { battleHorizon } from './scenery'
 import { BATTLE } from '../data/battle'
 import { TURRETS, type TurretId } from '../data/parts'
 import { TIERS, type TierId } from '../data/graphics'
@@ -20,7 +23,7 @@ import { Dust, Kit, Marks, Sparks, Working, exhaustDeckX } from './rangeScene'
 import { sparkCount, sparkFlights } from './sparks'
 import { DustTrail, blastRing } from './dust'
 import { wreckPuffs } from './smoke'
-import { THEIR_TONES, TURRET, buildTank, rollTracks, setMud, setRecoil, setScorch, setWear, tonesOf, type ScorchMark } from './tankModel'
+import { THEIR_TONES, TURRET, buildSolids, buildTank, rollTracks, setMud, setRecoil, setScorch, setWear, tonesOf, type ScorchMark } from './tankModel'
 import { recoilAt } from './recoil'
 import { battleMud, battleWear } from './mud'
 import { tankShapeOf } from './tankShape'
@@ -117,7 +120,7 @@ export function buildBattleStage(kit: Kit, battle: BattleResult, mine: TankLook,
   const ground = BATTLE.grounds[battle.ground]
   const root = new Group()
 
-  const floor = kit.mesh(new PlaneGeometry(W + 2 * K.marginM, H + 2 * K.marginM), c.ground)
+  const floor = kit.mesh(new PlaneGeometry(W + 2 * K.marginM, H + 2 * K.marginM, RENDER.ground.pieces, RENDER.ground.pieces), c.ground)
   floor.rotation.x = -Math.PI / 2
   root.add(floor)
 
@@ -154,11 +157,11 @@ export function buildBattleStage(kit: Kit, battle: BattleResult, mine: TankLook,
     setMud(group, battleMud(battle.ground))
     setWear(group, battleWear())
     const turret = group.getObjectByName(TURRET) ?? null
-    const flash = kit.glow(new SphereGeometry(K.flashM, 6, 4), c.flash)
+    const flash = kit.fireball(new SphereGeometry(K.flashM, 16, 12), c.flash)
     flash.position.set(shape.gun.rootXM - shape.turret.xM + shape.gun.lengthM, shape.gun.yM, 0)
     flash.visible = false
     ;(turret ?? group).add(flash)
-    const strike = kit.glow(new SphereGeometry(K.strikeM, 6, 4), c.tracer)
+    const strike = kit.fireball(new SphereGeometry(K.strikeM, 16, 12), c.tracer)
     strike.position.set(0, shape.gun.yM, 0)
     strike.visible = false
     const screen = kit.mesh(new SphereGeometry(K.screenM, 8, 6), c.post, 0.55)
@@ -196,7 +199,7 @@ export function buildBattleStage(kit: Kit, battle: BattleResult, mine: TankLook,
   const sparks = new Sparks(kit, RENDER.sparks.battle)
   root.add(sparks.mesh)
   // A low round shape, smoothed so it reads as a cloud: few triangles, as there are many.
-  const ball = new IcosahedronGeometry(0.5, 0)
+  const ball = new IcosahedronGeometry(0.5, 1)
   const position = ball.getAttribute('position')
   const normal = ball.getAttribute('normal')
   for (let i = 0; i < position.count; i++) {
@@ -464,17 +467,15 @@ export function openBattleView(args: BattleViewArgs): BattleView {
   const scene = new Scene()
   const battle = args.battle
   const dark = BATTLE.grounds[battle.ground].night
-  const sky = dark ? RENDER.colours.nightSky : RENDER.colours.sky
-  const light = dark ? K.nightLight : 1
-  scene.background = new Color(sky)
-  scene.fog = new Fog(new Color(sky), K.fog.nearM, K.fog.farM)
-  scene.add(new HemisphereLight(new Color(sky), new Color(RENDER.light.groundTint), RENDER.light.skyStrength * light))
-  const sun = new DirectionalLight(new Color(RENDER.colours.sun), RENDER.light.sunStrength * light)
-  sun.position.set(RENDER.light.sunFrom.x, RENDER.light.sunFrom.y, RENDER.light.sunFrom.z)
-  scene.add(sun)
+  const daylight = openDaylight(scene, renderer, dark, tier, K.fog)
 
   const stage = buildBattleStage(kit, battle, args.mine, args.theirs, TIERS[tier].scenery)
   scene.add(stage.root)
+  shaded(stage.root)
+  const horizon = buildSolids(kit, battleHorizon(W, H, TIERS[tier].scenery))
+  scene.add(horizon)
+  const grass = openGrass(tier, 0)
+  scene.add(grass.mesh)
   const cuts = directorCuts(battle)
   let follow = args.follow
 
@@ -518,6 +519,9 @@ export function openBattleView(args: BattleViewArgs): BattleView {
       const shot = cameraFor(cut.look, tank, guns[cut.tank] ?? tank.headingDeg)
       camera.position.set(...place(shot.from))
       camera.lookAt(...place(shot.to))
+      const at = stage.tanks[cut.tank]!.group.position
+      daylight.follow(camera, at)
+      grass.follow(at)
     }
     renderer.render(scene, camera)
     args.onFrame({ timeS, tank: cut.tank, look: cut.look })
@@ -576,6 +580,8 @@ export function openBattleView(args: BattleViewArgs): BattleView {
   function setQuality(next: TierId): void {
     if (disposed || next === tier) return
     tier = next
+    daylight.setTier(tier)
+    grass.setTier(tier)
     meter = createFrameMeter()
     resize()
     if (!playing) draw()
@@ -592,6 +598,8 @@ export function openBattleView(args: BattleViewArgs): BattleView {
     disposed = true
     stop()
     watcher.disconnect()
+    daylight.dispose()
+    grass.dispose()
     kit.dispose()
     renderer.dispose()
     canvas.remove()

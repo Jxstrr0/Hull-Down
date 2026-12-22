@@ -666,9 +666,11 @@ describe('the 3D range stays out of the first load', () => {
     expect(outside.filter((file) => loadsAtOnce(readRepoFile(file), /from\s+'three(\/[^']*)?'/))).toEqual([])
   })
 
-  it('keeps three.js in the three files that draw', () => {
+  it('keeps three.js in the files that draw', () => {
     const users = sources.filter((file) => /from\s+'three(\/[^']*)?'/.test(readRepoFile(file)))
-    expect(users).toEqual(['src/render/battleScene.ts', 'src/render/rangeScene.ts', 'src/render/tankModel.ts'])
+    expect(users).toEqual([
+      'src/render/battleScene.ts', 'src/render/daylight.ts', 'src/render/grass.ts', 'src/render/rangeScene.ts', 'src/render/tankModel.ts',
+    ])
   })
 
   it('lets nothing outside src/render load the scene when the page opens', () => {

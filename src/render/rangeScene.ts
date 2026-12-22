@@ -2,10 +2,12 @@
 // finished: nothing here decides a result. This file and three.js are loaded
 // when the player first asks to watch a run, never before.
 import {
-  BoxGeometry, BufferGeometry, Color, DataTexture, DirectionalLight, ExtrudeGeometry, Float32BufferAttribute, Fog,
-  Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Quaternion, RepeatWrapping,
+  BoxGeometry, BufferGeometry, Color, DataTexture, ExtrudeGeometry, Float32BufferAttribute,
+  Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, Quaternion, RepeatWrapping, ShaderMaterial,
   Scene, Shape, SphereGeometry, SRGBColorSpace, Vector3, Vector4, WebGLRenderer, type Material, type Texture,
 } from 'three'
+import { grained, openDaylight, shaded } from './daylight'
+import { openGrass } from './grass'
 import { GUNNERY } from '../data/gunnery'
 import { RANGE, type GunneryTestId } from '../data/range'
 import { RENDER } from '../data/render'
@@ -98,6 +100,11 @@ export interface RangeView {
   dispose(): void
 }
 
+/** Colours only the ground is made of. */
+const GROUND_COLOURS: ReadonlySet<string> = new Set([
+  RENDER.colours.ground, RENDER.colours.earth, RENDER.colours.rut, RENDER.colours.mud, RENDER.colours.concrete, RENDER.scenery.hills.colour,
+])
+
 /** Everything made for the scene, so it can all be given back. */
 export class Kit {
   private readonly geometries: BufferGeometry[] = []
@@ -112,6 +119,7 @@ export class Kit {
       material = new MeshLambertMaterial({
         color: new Color(colour), flatShading: true, transparent: opacity < 1, opacity, depthWrite: opacity === 1,
       })
+      if (opacity === 1 && GROUND_COLOURS.has(colour)) material = grained(material)
       this.materials.set(key, material)
     }
     return material
@@ -167,12 +175,6 @@ export class Kit {
   }
   private decalCount = 0
 
-  /** Many copies of one shape in one flat, see-through material, each placed and coloured on its own: one thing to draw. */
-  instanced(geometry: BufferGeometry, opacity: number, count: number): InstancedMesh {
-    this.geometries.push(geometry)
-    return new InstancedMesh(geometry, this.paint('#ffffff', opacity), count)
-  }
-
   /** Many copies of a soft shape, shaded smooth rather than faceted, so a few triangles read as a cloud. */
   cloud(geometry: BufferGeometry, opacity: number, count: number): InstancedMesh {
     this.geometries.push(geometry)
@@ -180,6 +182,14 @@ export class Kit {
     let material = this.materials.get(key)
     if (!material) {
       material = new MeshLambertMaterial({ color: new Color('#ffffff'), transparent: true, opacity, depthWrite: false })
+      // Its edges fade out, so it has no outline.
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          'diffuseColor.a *= 1.5 * smoothstep(0.05, 0.85, abs(dot(normalize(normal), normalize(vViewPosition))));\n#include <opaque_fragment>',
+        )
+      }
+      material.customProgramCacheKey = () => 'cloud'
       this.materials.set(key, material)
     }
     return new InstancedMesh(geometry, material, count)
@@ -347,6 +357,8 @@ export class Kit {
     let texture = this.camoTextures.get(camo.key)
     if (!texture) {
       texture = new DataTexture(camo.pixels, camo.sizePx, camo.sizePx)
+      texture.magFilter = LinearFilter
+      texture.minFilter = LinearMipmapLinearFilter
       texture.wrapS = RepeatWrapping
       texture.wrapT = RepeatWrapping
       texture.colorSpace = SRGBColorSpace
@@ -377,6 +389,36 @@ export class Kit {
     let material = this.materials.get(key)
     if (!material) {
       material = new MeshBasicMaterial({ color: new Color(colour), fog: false })
+      this.materials.set(key, material)
+    }
+    return new Mesh(geometry, material)
+  }
+
+  /** A burst of fire: white hot in the middle, `colour` further out, and gone at the edge. For round shapes. */
+  fireball(geometry: BufferGeometry, colour: string): Mesh {
+    this.geometries.push(geometry)
+    const key = `fireball/${colour}`
+    let material = this.materials.get(key)
+    if (!material) {
+      material = new ShaderMaterial({
+        transparent: true, depthWrite: false, fog: false,
+        uniforms: { colour: { value: new Color(colour) }, edge: { value: new Color(RENDER.colours.flashEdge) } },
+        vertexShader: `varying vec3 vN, vV;
+        void main() {
+          vec4 at = modelViewMatrix * vec4(position, 1.0);
+          vN = normalMatrix * normal;
+          vV = -at.xyz;
+          gl_Position = projectionMatrix * at;
+        }`,
+        fragmentShader: `varying vec3 vN, vV;
+        uniform vec3 colour, edge;
+        void main() {
+          float facing = abs(dot(normalize(vN), normalize(vV)));
+          vec3 fire = mix(edge, mix(colour, vec3(1.0), smoothstep(0.7, 1.0, facing)), smoothstep(0.2, 0.75, facing));
+          gl_FragColor = vec4(fire, smoothstep(0.0, 0.6, facing));
+          #include <colorspace_fragment>
+        }`,
+      })
       this.materials.set(key, material)
     }
     return new Mesh(geometry, material)
@@ -423,7 +465,7 @@ export class Kit {
 
 /** Open ground from `nearZ` to `farZ` across the range. */
 function flatGround(kit: Kit, y: number, centreX: number, nearZ: number, farZ: number): Mesh {
-  const ground = kit.mesh(new PlaneGeometry(RENDER.ground.sizeM * 2, nearZ - farZ), RENDER.colours.ground)
+  const ground = kit.mesh(new PlaneGeometry(RENDER.ground.sizeM * 2, nearZ - farZ, RENDER.ground.pieces, RENDER.ground.pieces), RENDER.colours.ground)
   ground.rotation.x = -Math.PI / 2
   ground.position.set(centreX, y, (nearZ + farZ) / 2)
   return ground
@@ -433,7 +475,8 @@ function buildStrip(kit: Kit, scene: Scene, density: number): void {
   const s = RENDER.strip
   const long = RANGE.acceleration.stripM
   const reach = RENDER.ground.sizeM / 2
-  scene.add(flatGround(kit, 0, long / 2, reach, -reach))
+  // The ground stops at the strip on both sides: laid under it, the two could fight over a pixel.
+  scene.add(flatGround(kit, 0, long / 2, reach, s.widthM / 2), flatGround(kit, 0, long / 2, -s.widthM / 2, -reach))
   const strip = kit.box(long + 2 * RENDER.course.leadM, s.thickM, s.widthM, RENDER.colours.concrete)
   strip.position.set(long / 2, 0, 0)
   scene.add(strip)
@@ -644,7 +687,7 @@ function shootShow(kit: Kit, scene: Scene, run: GunneryRun, fire: Fire, shape: T
   }))
   for (const mark of marks) scene.add(mark.hit, mark.miss)
   const tracer = kit.glow(new BoxGeometry(k.tracerLongM, k.tracerThickM, k.tracerThickM), c.tracer)
-  const flash = kit.glow(new SphereGeometry(1, 8, 8), c.flash)
+  const flash = kit.fireball(new SphereGeometry(1, 16, 12), c.flash)
   scene.add(tracer, flash)
 
   const reach = RANGE.gunnery.plotM
@@ -730,14 +773,7 @@ export function openRangeView(args: RangeViewArgs): RangeView {
   const density = TIERS[tier].scenery
   // The night shoot is lit by what little there is.
   const dark = source.test === 'night'
-  const sky = dark ? RENDER.colours.nightSky : RENDER.colours.sky
-  const light = dark ? RENDER.shoot.nightLight : 1
-  scene.background = new Color(sky)
-  scene.fog = new Fog(new Color(sky), RENDER.fog.nearM, RENDER.fog.farM)
-  scene.add(new HemisphereLight(new Color(sky), new Color(RENDER.light.groundTint), RENDER.light.skyStrength * light))
-  const sun = new DirectionalLight(new Color(RENDER.colours.sun), RENDER.light.sunStrength * light)
-  sun.position.set(RENDER.light.sunFrom.x, RENDER.light.sunFrom.y, RENDER.light.sunFrom.z)
-  scene.add(sun)
+  const daylight = openDaylight(scene, renderer, dark, tier, RENDER.fog)
 
   const shape = tankShapeOf(args.spec, args.geometry)
   const tank = buildTank(kit, shape, tonesOf(args.paint))
@@ -747,6 +783,12 @@ export function openRangeView(args: RangeViewArgs): RangeView {
     : 'record' in source
       ? driveShow(kit, scene, source.test, source.record, shape, density)
       : shootShow(kit, scene, source.run, source.fire, shape, density)
+
+  shaded(scene)
+  // Grass stands only where the ground is flat; it would float over the hills of the other runs.
+  const flat = source.test === 'acceleration' || source.test === 'obstacles'
+  const grass = flat ? openGrass(tier, RENDER.course.widthM / 2 + 0.4, -RENDER.ground.underM) : null
+  if (grass) scene.add(grass.mesh)
 
   const cam = RENDER.camera
   let view = args.view
@@ -846,6 +888,8 @@ export function openRangeView(args: RangeViewArgs): RangeView {
     const shot = shotAt(view, now.where, now.pose)
     camera.position.set(shot.from.x, shot.from.y, shot.from.z)
     camera.lookAt(shot.to.x, shot.to.y, shot.to.z)
+    daylight.follow(camera, tank.position)
+    grass?.follow(tank.position)
     renderer.render(scene, camera)
     args.onFrame({ timeS, ...now.frame })
     return now.done
@@ -910,6 +954,8 @@ export function openRangeView(args: RangeViewArgs): RangeView {
   function setQuality(next: TierId): void {
     if (disposed || next === tier) return
     tier = next
+    daylight.setTier(tier)
+    grass?.setTier(tier)
     meter = createFrameMeter()
     resize()
     if (!playing) draw()
@@ -920,6 +966,8 @@ export function openRangeView(args: RangeViewArgs): RangeView {
     disposed = true
     stop()
     watcher.disconnect()
+    daylight.dispose()
+    grass?.dispose()
     kit.dispose()
     renderer.dispose()
     canvas.remove()
@@ -954,7 +1002,7 @@ export class Dust {
   private readonly colour = new Color()
 
   constructor(kit: Kit, capacity: number) {
-    this.mesh = kit.instanced(new SphereGeometry(0.5, RENDER.dust.sides, RENDER.dust.rings), RENDER.dust.opacity, capacity)
+    this.mesh = kit.cloud(new SphereGeometry(0.5, RENDER.dust.sides, RENDER.dust.rings), RENDER.dust.opacity, capacity)
     this.puffs = Array.from({ length: capacity }, () => null)
     const white = new Color('#ffffff')
     for (let i = 0; i < capacity; i++) {

@@ -92,11 +92,20 @@ first-contract guide on the Bureau tab needs its section in `GUIDE_SECTIONS`.
 
 ## Look
 
-- Design office: paper `#e9ece6`, grid `#c9d0c8`, ink `#1f3558`, pencil red
-  `#b23a2e`, stamp green `#3d6b4f`. Paper is the default; "blueprint" is the
-  dark option (`#12305a`, line `#e8eef6`, dim `#8fa6c4`).
-- Fonts, self-hosted: Archivo Narrow (headings), Archivo (UI), Spline Sans
-  Mono (numbers).
+- "Olive steel" (1.15.0.0, Kelbo picked it, 22 December 2026). The office is
+  army olive (`--paper` `#343b2a`, `--bar` `#272d1f`, plates `--plate` and
+  `--raise`) with chalk text `#eeebdd`. Whatever is picked, and the one main
+  button, turns chalk with dark ink. The drawing (`.office-top`) lies on a pale
+  sheet `#e8e6d6`, or a blueprint `#12305a` (Menu, Display). Red `--pencil` and
+  green `--stamp` are for results only. Every colour is a variable at the top of
+  `src/style.css`; a pale piece resets the variables for what is inside it.
+- Fonts, self-hosted: Big Shoulders Stencil (the name, the main button on the
+  start screen, stamps), Archivo Narrow (headings, sentence case), Archivo (UI),
+  Spline Sans Mono (numbers).
+- 3D light is `src/render/daylight.ts` and `grass.ts`, numbers in
+  `src/data/daylight.ts`; Medium and Low draw less. After changing them, the
+  colours or the icon, run `node art/pictures/make.mjs` (start picture, link
+  preview, icons).
 - Studio pieces (splash, credit line, studio link) follow the Longlight brand
   exactly: the official logo files in `public/brand/`, Space Grotesk, and
   `© 2026 Kelbo / Longlight Interactive`. Never redraw or recolour the logo.
