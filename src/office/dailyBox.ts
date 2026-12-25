@@ -1,4 +1,4 @@
-// The challenge of the day, at the top of the bureau page: the day's brief, a
+// The challenge of the day, on the bureau page (at the top while it is on): the day's brief, a
 // switch that puts the office to work on it, and a button that enters the
 // design on the sheet. The best try of the day is kept on this device.
 import { STRINGS } from '../data/strings'
