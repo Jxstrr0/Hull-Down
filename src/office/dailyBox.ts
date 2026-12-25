@@ -26,6 +26,8 @@ export interface DailyOptions {
 
 export interface Daily {
   on: () => boolean
+  /** Switch the challenge on, as the start screen's button does. */
+  start: () => void
   /** Switch the challenge off, as when the sandbox is switched on. */
   stop: () => void
   /** The limits of the day: that tender's technology with nothing locked. */
@@ -87,6 +89,13 @@ export function createDaily(options: DailyOptions): Daily {
     return node
   }
 
+  function turn(on: boolean): void {
+    roll()
+    if (state.on === on) return
+    state = { ...state, on }
+    saveDaily(storage, state)
+  }
+
   function drawSwitch(): HTMLElement {
     const toggle = button('daily-switch', '', state.on ? 'opt opt-on' : 'opt')
     toggle.setAttribute('role', 'switch')
@@ -95,9 +104,7 @@ export function createDaily(options: DailyOptions): Daily {
     head.append(el('span', 'opt-name', D.switch.name), el('span', state.on ? 'opt-tag' : 'opt-tag opt-tag-off', state.on ? D.on : D.off))
     toggle.append(head, el('span', 'opt-note', D.switch.note))
     toggle.addEventListener('click', () => {
-      roll()
-      state = { ...state, on: !state.on }
-      saveDaily(storage, state)
+      turn(!state.on)
       options.changed()
     })
     return toggle
@@ -182,11 +189,8 @@ export function createDaily(options: DailyOptions): Daily {
 
   return {
     on: () => state.on,
-    stop: () => {
-      if (!state.on) return
-      state = { ...state, on: false }
-      saveDaily(storage, state)
-    },
+    start: () => turn(true),
+    stop: () => turn(false),
     limits: () => {
       roll()
       return { ...challenge.tender.limits, locked: [] }
