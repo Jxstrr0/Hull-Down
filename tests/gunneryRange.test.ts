@@ -245,6 +245,17 @@ describe('the advice a failure gives', () => {
     expect(hitsFix(run, oneSheet, one)).toBe('fireControl.stabiliser')
   })
 
+  it('does not send anyone to a part that is already the best there is', () => {
+    const two = spec((s) => {
+      s.fireControl.stabiliser = 'twoPlane'
+      s.fireControl.sight = 'improvedDaySight'
+    })
+    const sheet = buildStatSheet(two, PACT_LIMITS_GEN1)
+    const run = runGunnery(sheet.fire, 'onTheMove', 101)
+    expect(hitsFix({ ...run, blame: 'shake' }, sheet, two)).toBe('runningGear.suspension')
+    expect(hitsFix({ ...run, blame: 'lay' }, sheet, two)).toBe('gun')
+  })
+
   it('points a misread range at the rangefinder', () => {
     const stadia = spec((s) => { s.fireControl.rangefinder = 'stadiametric' })
     const sheet = buildStatSheet(stadia, PACT_LIMITS_GEN1)

@@ -49,7 +49,16 @@ export function hitsFix(run: GunneryRun, sheet: StatSheet, spec: VehicleSpec): F
   // A tank that stops for every shot has no time for a second one.
   if (run.halted) return 'fireControl.stabiliser'
   if (run.tooSlow >= missed && run.tooSlow > 0) return slowFix(sheet, spec)
-  return run.blame ? CAUSE_FIX[run.blame] : 'fireControl.sight'
+  return causeFix(run.blame ?? 'lay', spec)
+}
+
+/** The control that mends a cause of misses. When its own part is already the best there is, the next thing that helps. */
+function causeFix(cause: MissCause, spec: VehicleSpec): FixPart {
+  // A gun held in both planes is shaken only by the ride.
+  if (cause === 'shake' && spec.fireControl.stabiliser === 'twoPlane' && spec.runningGear.suspension !== 'hydropneumatic') return 'runningGear.suspension'
+  // With the better sight fitted, a gun that groups its shots tighter leaves the gunner more room for error.
+  if (cause === 'lay' && spec.fireControl.sight === 'improvedDaySight') return 'gun'
+  return CAUSE_FIX[cause]
 }
 
 export type Place = 'high' | 'low' | 'left' | 'right'

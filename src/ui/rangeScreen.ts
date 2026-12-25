@@ -62,6 +62,8 @@ export interface RangeScreenArgs {
   marks: Marks
   sheet: StatSheet
   projectNo: number
+  /** Set to read a prototype's own trial, already run, in place of running a new one. */
+  prototype?: { no: number; report: RangeReport }
   /** The paint the prototype wears in the 3D views. */
   paint: PaintId
   graphics: GraphicsLink
@@ -478,7 +480,7 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
   const titles = el('div', 'rg-titles')
   titles.append(
     el('h2', 'rg-title', R.title),
-    el('p', 'rg-subject', fill(R.subject, { n: String(args.projectNo), name: sheet.name || STRINGS.office.designs.unnamed, mass: fixed(sheet.massT, 1) })),
+    el('p', 'rg-subject', fill(args.prototype ? R.subjectPrototype : R.subject, { n: String(args.prototype?.no ?? args.projectNo), name: sheet.name || STRINGS.office.designs.unnamed, mass: fixed(sheet.massT, 1) })),
   )
   head.append(back, titles)
 
@@ -646,7 +648,7 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
     if (over.length === 0) long.append(el('p', 'ctl-note rg-note', E.allWithin))
     long.append(el('p', 'ctl-note rg-note', E.note))
     root.append(
-      summary, accel, course, long,
+      summary, el('p', 'ctl-note', args.prototype ? R.luckPrototype : R.luck), accel, course, long,
       // A self-propelled gun is judged on its fire mission, an infantry fighting vehicle on its squad drop, a scout car on spot and report and an
       // anti-aircraft gun vehicle on the air defence trial, not on the tank shoots, the drill or the berm.
       ...(report.selfPropelled || report.carrier || report.scouting || report.airDefence ? [] : gunneryCards(report, sheet, args.spec, { card, line, fixButton, watch })),
@@ -662,8 +664,6 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
       debrief.append(shareBlock(() => ({ facts: cardFacts(report, after, sheet, args.spec, args.projectNo), sheet, spec: args.spec })))
       root.append(debrief)
     }
-    root.append(el('p', 'ds-note', R.note))
-
     // The report is long: under the summary, a button to each test that failed.
     const jumps = el('div', 'rg-jumps')
     jumps.setAttribute('role', 'group')
@@ -679,6 +679,11 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
     officeSound('stamp')
   }
 
+  if (args.prototype) {
+    waiting.remove()
+    drawReport(args.prototype.report)
+    return root
+  }
   // The tests run on another thread, so a long trial never freezes the page.
   void runRange({ spec: args.spec, limits: args.limits, setup: { seed: args.projectNo, marks: args.marks } }).then((report) => {
     // The player may have gone back to the office before the range answered.

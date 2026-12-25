@@ -16,7 +16,7 @@ import { intelFiles } from '../sim/career/intel'
 import {
   buildBlock, buildPrototype, enterTender, research, researchBlock, researchOpen, fitUpgrade, newCareer, nextTender, tendersLeft, prototypeCostKr, prototypeTrial, reportOf, serviceDesignation,
   sameTank, serviceSpec, serviceYear, serviceYearsLeft, startProduction, tenderIdOf, tenderOf, upgradeBlock, upgradeLimits, upgradesLeft, type Adopted,
-  type Career,
+  type Career, type Prototype,
 } from '../sim/career/career'
 import type { BidScore, Trialled } from '../sim/career/score'
 import { fileRecord, serviceRecord, type ServiceRecord } from '../sim/career/record'
@@ -53,6 +53,8 @@ export interface BureauOptions {
   goToPart: (part: string) => void
   /** Open the list of faults. */
   toFaults: () => void
+  /** Open the range's report on a prototype. */
+  report: (prototype: Prototype, trial: Trialled) => void
   /** Put a tank on the drawing board in place of the design that is there. */
   load: (spec: VehicleSpec) => void
   /** The career has moved on to another tender, or research is done: the office works to new limits from now on. */
@@ -69,6 +71,8 @@ export interface Bureau {
   guide: (spec: VehicleSpec, faults: number) => GuideState | null
   /** The career as it stands now. */
   career: () => Career
+  /** Open the range's report on the newest prototype, once the range has run it. */
+  report: () => void
   /** Throw the career away and start a new one, with new luck. Designs are kept. */
   restart: () => void
 }
@@ -275,7 +279,10 @@ export function createBureau(options: BureauOptions): Bureau {
       return box
     }
     if (read.remarks.length === 0) {
-      box.append(el('p', 'bu-said', A.none))
+      // He reads drawings: a test lost on the day is in the range's report, not on them.
+      const newest = career.prototypes[career.prototypes.length - 1]
+      const failed = newest && buildBlock(career, spec) === 'same' && (trials.get(newest.no)?.score.failed ?? 0) > 0
+      box.append(el('p', 'bu-said', failed ? fill(A.noneButFailed, { n: String(newest.no) }) : A.none))
       return box
     }
     const list = el('ul', 'bu-remarks')
@@ -326,6 +333,8 @@ export function createBureau(options: BureauOptions): Bureau {
       keep(buildPrototype(career, now))
       armed = null
       options.redraw()
+      // What the range makes of it is the next thing to read.
+      options.show('prototypes')
     })
     box.append(build)
     return box
@@ -399,6 +408,9 @@ export function createBureau(options: BureauOptions): Bureau {
         el('p', trial.score.failed > 0 ? 'bu-proto-fail' : 'bu-proto-sum', failedLine(trial.score, trial.bid.range)),
         el('p', 'bu-proto-total', trial.score.legal ? fill(M.total, { n: mark(trial.score.total) }) : M.illegal),
       )
+      const report = button(`report:${prototype.no}`, M.report)
+      report.addEventListener('click', () => options.report(prototype, trial.bid))
+      item.append(report)
       if (career.outcome) {
         if (career.outcome.entered === prototype.no) item.append(el('p', 'bu-stamp', M.entered))
       } else if (deciding) {
@@ -974,5 +986,11 @@ export function createBureau(options: BureauOptions): Bureau {
     return guideState(career, spec, faults, trial?.score ?? null)
   }
 
-  return { draw, guide, career: () => career, restart }
+  function report(): void {
+    const newest = career.prototypes[career.prototypes.length - 1]
+    const trial = newest && trials.get(newest.no)
+    if (newest && trial) options.report(newest, trial.bid)
+  }
+
+  return { draw, guide, report, career: () => career, restart }
 }

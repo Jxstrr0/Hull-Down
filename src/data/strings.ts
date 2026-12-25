@@ -843,7 +843,10 @@ export const STRINGS = {
     backLabel: 'Back to the design office',
     running: 'The range is running the tests…',
     subject: 'Project {n} · {name} · {mass} t',
+    subjectPrototype: 'Prototype {n} · {name} · {mass} t',
     summary: 'Passed {passes} of {tests} tests.',
+    luck: 'A practice run, with its own luck. When the army tries a prototype, a close test can go the other way.',
+    luckPrototype: 'This is the run the army marks. Every prototype for this tender gets the same luck, so a better result means a better design.',
     failedLabel: 'Go to a failed test',
     toFailed: '✗ {test}',
     pass: 'Pass',
@@ -1417,7 +1420,6 @@ export const STRINGS = {
         night: 'The night shoot played back in 3D, target by target. The report has the same facts in words.',
       },
     },
-    note: 'Pact standard marks for a generation-one tank. A tender will set its own.',
   },
   opponents: {
     bureaus: {
@@ -1456,6 +1458,7 @@ export const STRINGS = {
     about: '{name} reads the design against the tender and says what he would not sign. He points at problems. He does not design the tank.',
     ask: 'Ask {name}',
     none: 'Nothing here I would stop you for.',
+    noneButFailed: 'Nothing on paper I would stop you for, but prototype {n} failed at the range. Its report says why.',
     more: 'And {n} more, once these are dealt with.',
     look: 'Look at: {part}',
     modeLabel: 'He reviews the design',
@@ -1947,6 +1950,7 @@ export const STRINGS = {
       noneFailed: 'Passed every range test.',
       oneFailed: 'Failed {n} range test, {off} marks off: {tests}.',
       manyFailed: 'Failed {n} range tests, {off} marks off: {tests}.',
+      report: 'Read the range report',
       enter: 'Enter prototype {n}',
       confirm: 'Tap again to enter it. This ends the tender.',
       deciding: 'The army is deciding…',
@@ -2311,8 +2315,8 @@ export const STRINGS = {
       },
       revise: {
         title: 'Read the report',
-        text: 'Prototype {n} failed {failed} of its tests. On the Bureau tab the chief engineer says what to look at. Change the design and build a revision, or enter the prototype as it is.',
-        action: 'Hear the chief engineer',
+        text: 'Prototype {n} failed {failed} of its tests. The report says why, with a button to the part to change. Change it and build a revision on the Bureau tab, or enter the prototype as it is.',
+        action: 'Read the range report',
       },
       enter: {
         title: 'Enter the tender',
