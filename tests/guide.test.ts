@@ -61,7 +61,7 @@ describe('the guided first contract', () => {
       expect(guideTitle(state)).toContain(STRINGS.guide.steps[step].title)
       expect(guideText(state)).not.toMatch(/[{}]/)
       expect(guideActionLabel(step).length).toBeGreaterThan(0)
-      expect(['part', 'faults', 'bureau']).toContain(guideAction(step))
+      expect(['part', 'faults', 'report', 'bureau']).toContain(guideAction(step))
     }
     expect(guideText({ step: 'revise', prototype: 2, failed: 3 })).toContain('Prototype 2 failed 3')
   })

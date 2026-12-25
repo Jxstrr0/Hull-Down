@@ -44,7 +44,7 @@ import {
 import { PAINT, PAINT_IDS } from '../data/paint'
 import { GRAPHICS_SETTINGS } from '../data/graphics'
 import { loadGraphics, pickGraphics, saveGraphics, tierOf, withMeasure } from '../persist/graphicsStore'
-import type { GraphicsLink } from '../ui/rangeScreen'
+import type { GraphicsLink, RangeScreenArgs } from '../ui/rangeScreen'
 import { NAME_MAX, cleanName, cleanSpec } from '../persist/specCodec'
 import { issueText, renderGunnery, renderReadouts, renderStations } from './readouts'
 import { renderRangeScreen } from '../ui/rangeScreen'
@@ -319,6 +319,11 @@ export function renderDesignScreen(first: Tender): Office {
       drawPanel()
       showTab()
     },
+    report: (prototype, trial) => showRange({
+      spec: trial.spec,
+      sheet: trial.sheet,
+      prototype: { no: prototype.no, report: trial.range },
+    }, `report:${prototype.no}`),
     load: (from) => {
       // The service tank takes the board, under the name the design there has.
       const name = spec.name
@@ -837,17 +842,21 @@ export function renderDesignScreen(first: Tender): Office {
     keepRevision(design)
     kept = saveStore(storage, store)
     drawPanel()
+    showRange({ spec, sheet }, 'to-range')
+  }
+
+  /** The range's report on a tank, over the office. `from` is the button it was opened with. */
+  function showRange(run: Pick<RangeScreenArgs, 'spec' | 'sheet' | 'prototype'>, from: string): void {
     const screen = renderRangeScreen({
-      spec,
+      ...run,
       limits,
       marks,
-      sheet,
       projectNo: design.projectNo,
       paint: paintOf(design),
       graphics: graphicsLink,
       back: () => {
         closeRange()
-        panel.querySelector<HTMLElement>('[data-key="to-range"]')?.focus({ preventScroll: true })
+        panel.querySelector<HTMLElement>(`[data-key="${from}"]`)?.focus({ preventScroll: true })
       },
       fix: (part) => {
         closeRange()
@@ -1342,6 +1351,10 @@ export function renderDesignScreen(first: Tender): Office {
       go: (action) => {
         if (action === 'part') {
           goToPart(GUIDE.part)
+          return
+        }
+        if (action === 'report') {
+          bureau.report()
           return
         }
         tab = action === 'faults' ? 'faults' : 'bureau'

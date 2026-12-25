@@ -11,12 +11,13 @@ const G = STRINGS.guide
 const STAGE: Record<GuideStep, number> = { night: 1, faults: 1, build: 2, trial: 3, revise: 3, enter: 3, won: 4, lost: 4 }
 const STAGES = 4
 
-export type GuideAction = 'part' | 'faults' | 'bureau' | null
+export type GuideAction = 'part' | 'faults' | 'report' | 'bureau' | null
 
 /** Where the step's button goes. On the Bureau tab it is the section the step is done in (GUIDE_SECTIONS). */
 export function guideAction(step: GuideStep): GuideAction {
   if (step === 'night') return 'part'
   if (step === 'faults') return 'faults'
+  if (step === 'revise') return 'report'
   return 'bureau'
 }
 

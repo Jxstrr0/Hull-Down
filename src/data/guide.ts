@@ -10,7 +10,7 @@ export const GUIDE = {
 
 /** The section of the Bureau tab each step is done in, by its `data-key`. */
 export const GUIDE_SECTIONS = {
-  build: 'shop', trial: 'prototypes', revise: 'advisor', enter: 'prototypes', won: 'decision', lost: 'decision',
+  build: 'shop', trial: 'prototypes', enter: 'prototypes', won: 'decision', lost: 'decision',
 } as const
 
 export const GUIDE_STEPS = ['night', 'faults', 'build', 'trial', 'revise', 'enter', 'won', 'lost'] as const
