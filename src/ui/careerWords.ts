@@ -3,7 +3,7 @@
 import { BODIES, CAREER, type Body } from '../data/career'
 import { GUNNERY_TEST_IDS } from '../data/range'
 import { STRINGS, fill } from '../data/strings'
-import { SCORE_AXES, TENDER_RULES } from '../data/tenders'
+import { SCORE_AXES, SCORING, TENDER_RULES, type Tender } from '../data/tenders'
 import type { BidLine, BuildBlock, Career, Outcome } from '../sim/career/career'
 import { revisionsLeft } from '../sim/career/career'
 import type { BidScore } from '../sim/career/score'
@@ -100,6 +100,31 @@ export function bidLine(line: BidLine): string {
 export function verdictLine(outcome: Outcome): string {
   if (outcome.won && outcome.designation) return fill(C.decision.won, { designation: outcome.designation })
   return fill(C.decision.lost, { place: String(outcome.place), of: String(outcome.bids.length) })
+}
+
+/**
+ * What decided it, in a sentence: the count that did most to put the bureau
+ * ahead of the runner-up, or behind the winner. Null when a bid was thrown out,
+ * since its marks decided nothing.
+ */
+export function reasonLine(outcome: Outcome, tender: Tender): string | null {
+  const mine = outcome.bids.find((line) => line.who === 'bureau')
+  const rival = outcome.bids.find((line) => line.who !== 'bureau')
+  if (!mine?.legal || !rival?.legal) return null
+  const R = C.decision.reason
+  /** Marks each count was worth to the side that came out ahead. */
+  const ahead = outcome.won ? 1 : -1
+  let most = ahead * (rival.failed - mine.failed) * SCORING.failedTest
+  let text = fill(outcome.won ? R.wonTests : R.lostTests, { mine: String(mine.failed), theirs: String(rival.failed), off: String(SCORING.failedTest) })
+  for (const axis of SCORE_AXES) {
+    const worth = (ahead * (mine.axes[axis] - rival.axes[axis]) * tender.weights[axis]) / 100
+    if (worth <= most) continue
+    most = worth
+    text = fill(outcome.won ? R.won : R.lost, {
+      axis: C.axes[axis].toLowerCase(), mine: fixed(mine.axes[axis], 0), theirs: fixed(rival.axes[axis], 0), weight: String(tender.weights[axis]),
+    })
+  }
+  return most > 0 ? fill(text, { name: bidderName(rival.who) }) : null
 }
 
 /** What the decision did to the bureau's standing, body by body. */

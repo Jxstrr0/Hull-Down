@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { BASELINE_SPEC } from '../src/data/baseline'
 import { CAREER } from '../src/data/career'
 import { ADVISOR } from '../src/data/advisor'
+import { TENDERS } from '../src/data/tenders'
 import { ADVISOR_KEY, CAREER_KEY, loadAdvisorMode, loadCareer, saveAdvisorMode, saveCareer } from '../src/persist/careerStore'
 import { buildPrototype, enterTender, newCareer, prototypeTrial } from '../src/sim/career/career'
 import {
-  axesLine, bidLine, bidderName, blockLine, failedLine, failedTests, revisionsLine, standingChange, standingChanges, standingLine,
+  axesLine, bidLine, bidderName, blockLine, failedLine, failedTests, reasonLine, revisionsLine, standingChange, standingChanges, standingLine,
   standingWord, verdictLine,
 } from '../src/ui/careerWords'
 
@@ -87,6 +88,27 @@ describe('the career in words', () => {
 
   it('has a sentence for every reason the shop says no', () => {
     for (const block of ['decided', 'illegal', 'same', 'noRevisions', 'noMoney'] as const) expect(blockLine(block).length).toBeGreaterThan(10)
+  })
+
+  it('says which count decided it', () => {
+    const tender = TENDERS.improvedType1
+    const outcome = decided.outcome!
+    const line = outcome.bids[0]!
+    const axes = { protection: 50, firepower: 50, mobility: 50, reliability: 50, cost: 50 }
+    const mine = { ...line, who: 'bureau' as const, legal: true, failed: 0, axes }
+    const rival = { ...line, who: 'heavy' as const, legal: true, failed: 0, axes }
+    // Ten marks of firepower weigh more than fifteen of cost.
+    const lost = reasonLine({ ...outcome, won: false, bids: [{ ...rival, axes: { ...axes, firepower: 60, cost: 65 } }, mine] }, tender)
+    expect(lost).toContain('firepower, 50 to 60')
+    expect(lost).toContain(`${tender.weights.firepower} in 100`)
+    expect(lost).toContain(bidderName('heavy'))
+    const won = reasonLine({ ...outcome, won: true, bids: [{ ...mine, axes: { ...axes, mobility: 70 } }, rival] }, tender)
+    expect(won).toContain('ahead of')
+    expect(won).toContain('mobility, 70 to 50')
+    expect(reasonLine({ ...outcome, won: false, bids: [rival, { ...mine, failed: 2 }] }, tender)).toContain('range tests failed, 2 to 0')
+    // Level bids and bids thrown out have no one count to name.
+    expect(reasonLine({ ...outcome, won: true, bids: [mine, rival] }, tender)).toBeNull()
+    expect(reasonLine({ ...outcome, won: false, bids: [rival, { ...mine, legal: false }] }, tender)).toBeNull()
   })
 
   it('writes up the decision', () => {

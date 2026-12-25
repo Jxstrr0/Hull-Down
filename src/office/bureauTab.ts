@@ -30,7 +30,7 @@ import type { KeyValue } from '../persist/designs'
 import { remarkLink, remarkText } from '../ui/advisorWords'
 import { packageLines, recordRows, recordTitle, servedLine, yearLine } from '../ui/archiveWords'
 import {
-  axesLine, bidLine, bidderName, blockLine, failedLine, mark, revisionsLine, standingChanges, standingLine, verdictLine,
+  axesLine, bidLine, bidderName, blockLine, failedLine, mark, reasonLine, revisionsLine, standingChanges, standingLine, verdictLine,
 } from '../ui/careerWords'
 import { track } from '../ui/analytics'
 import { showDecision } from '../ui/decisionMoment'
@@ -421,7 +421,7 @@ export function createBureau(options: BureauOptions): Bureau {
             const decided = career.outcome
             if (decided) {
               track('tender_decided', { won: decided.won, place: decided.place, year: tenderOf(career).year })
-              showDecision(decided, () => options.show('decision'))
+              showDecision(decided, tenderOf(career), () => options.show('decision'))
             }
             deciding = false
             armed = null
@@ -453,6 +453,8 @@ export function createBureau(options: BureauOptions): Bureau {
       el('h3', 'ds-group-title', D.heading),
       el('p', outcome.won ? 'bu-verdict bu-verdict-won' : 'bu-verdict', verdictLine(outcome)),
     )
+    const reason = reasonLine(outcome, tenderOf(career))
+    if (reason) box.append(el('p', 'ctl-note', reason))
     if (outcome.won) box.append(el('p', 'ctl-note', D.nextWon))
     // Above the order of merit, so the way on is in sight with the result.
     box.append(...drawOnward(), el('h4', 'bu-sub', D.order))

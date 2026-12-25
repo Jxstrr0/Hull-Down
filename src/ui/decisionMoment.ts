@@ -4,14 +4,15 @@
 import { sound } from '../audio/gameSound'
 import { FEEL } from '../data/feel'
 import { STRINGS, fill } from '../data/strings'
+import type { Tender } from '../data/tenders'
 import type { Outcome } from '../sim/career/career'
-import { bidderName, bidLine, verdictLine } from './careerWords'
+import { bidderName, bidLine, reasonLine, verdictLine } from './careerWords'
 import { el } from './dom'
 import { buzz, lessMotion } from './feel'
 
 const D = STRINGS.career.decision
 
-export function showDecision(outcome: Outcome, closed: () => void): void {
+export function showDecision(outcome: Outcome, tender: Tender, closed: () => void): void {
   const box = el('dialog', 'feel-page feel-decision')
   box.setAttribute('aria-label', D.heading)
   const list = el('ol', 'feel-bids')
@@ -32,7 +33,8 @@ export function showDecision(outcome: Outcome, closed: () => void): void {
   go.type = 'button'
   go.addEventListener('click', () => box.close())
   const end = el('div', 'feel-end')
-  end.append(verdict, words, go)
+  const reason = reasonLine(outcome, tender)
+  end.append(verdict, words, ...(reason ? [el('p', 'feel-line', reason)] : []), go)
   box.append(el('h2', 'feel-title', D.heading), list, end)
 
   let timer = 0
