@@ -1372,7 +1372,7 @@ export function renderDesignScreen(first: Tender): Office {
     })
   }
 
-  /** The sandbox switch and its weight limit, at the top of the bureau page. */
+  /** The sandbox switch and its weight limit: at the top of the bureau page while it is on, at the foot while it is off. */
   function drawSandbox(): HTMLElement {
     const X = O.sandbox
     const box = el('section', 'ctl')
@@ -1486,9 +1486,9 @@ export function renderDesignScreen(first: Tender): Office {
     else if (page === 'bureau') {
       const extras = [daily.draw(), drawSandbox()]
       const career = daily.on() ? el('p', 'ctl-note', STRINGS.daily.waits) : sandbox.on ? el('p', 'ctl-note', O.sandbox.waits) : bureau.draw()
-      // On the first contract the contract comes first; the challenge and the sandbox can wait at the foot.
-      if (guide && !guideHidden) parts.push(career, ...extras)
-      else parts.push(...extras, career)
+      // The career comes first, and the challenge and the sandbox wait at the foot until one of them is on.
+      if (daily.on() || sandbox.on) parts.push(...extras, career)
+      else parts.push(career, ...extras)
     }
     else if (page === 'saves') parts.push(...drawSaves())
     else for (const id of SYSTEMS) parts.push(drawSystem(id))

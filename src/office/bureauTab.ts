@@ -960,17 +960,13 @@ export function createBureau(options: BureauOptions): Bureau {
     const spec = options.spec()
     const box = el('div', 'bureau')
     const decision = drawDecision()
-    if (decision) box.append(decision)
-    // A tender still open comes before the tanks in service; a decided one after them.
-    else box.append(drawTender())
-    box.append(...drawService(spec))
-    const desk = drawExport(spec)
-    if (desk) box.append(desk)
-    if (decision) box.append(drawTender())
-    box.append(drawIntel(), drawBureau())
-    const lab = drawResearch()
-    if (lab) box.append(lab)
-    box.append(drawAdvisor(spec), drawShop(spec), drawPrototypes(), drawArchive(), drawRestart())
+    const inService = [...drawService(spec), drawExport(spec)]
+    const bid = [drawResearch(), drawAdvisor(spec), drawShop(spec), drawPrototypes()]
+    // An open tender comes first with everything a bid needs, then the tanks in service. Once it is decided, the tanks in service come first.
+    const order = decision
+      ? [decision, ...inService, drawTender(), drawIntel(), drawBureau(), ...bid]
+      : [drawTender(), ...bid, drawIntel(), drawBureau(), ...inService]
+    box.append(...order.filter((part) => part !== null), drawArchive(), drawRestart())
     return box
   }
 
