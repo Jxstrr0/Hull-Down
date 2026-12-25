@@ -6,7 +6,8 @@
 //   a tank hull down behind a ridge, the name in stencil and the pitch;
 //   one big button: Continue with the tender in hand, or Open the bureau on a
 //   first visit;
-//   this game's extras: Trials and The bureau (each opens its tab);
+//   this game's extras: Trials and The bureau (each opens its tab), and the
+//   Challenge of the day (1.16.0.0), switched on and opened in one tap;
 //   the row every Longlight Interactive game shares, always in this order: Saves (with a
 //   dot for how safe the career is, the menu's Saves card count), Settings
 //   (the ☰ menu) and Help (how the bureau works, in four steps);
@@ -119,6 +120,8 @@ export function startScreen({ office, openMenu }: StartOptions): HTMLElement {
   main.append(el('strong', '', started(career) ? S.continue : S.start), el('small', '', started(career) ? whereLine(career) : S.startSub))
   main.addEventListener('click', go(() => {
     track('game_started', { how: started(career) ? 'continue' : 'new', first: !started(career) })
+    // The big button is the career's: a challenge left on would keep it waiting.
+    office.leaveChallenge()
     // A career that has not started opens on the coached night shoot, once (src/ui/firstShoot.ts).
     if (!started(career)) office.firstShoot()
   }))
@@ -134,6 +137,13 @@ export function startScreen({ office, openMenu }: StartOptions): HTMLElement {
     }))
     extras.append(b)
   }
+  const challenge = el('button', 'btn st-extra st-extra-wide', STRINGS.daily.title)
+  challenge.type = 'button'
+  challenge.addEventListener('click', go(() => {
+    track('game_started', { how: 'daily', first: !started(career) })
+    office.openChallenge()
+  }))
+  extras.append(challenge)
 
   // The shared row: Saves, Settings, Help.
   const shared = el('nav', 'st-shared')

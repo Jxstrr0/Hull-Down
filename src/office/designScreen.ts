@@ -100,6 +100,10 @@ export interface Office {
   root: HTMLElement
   /** Open a tab, as if it had been tapped. */
   openTab: (tab: 'trials' | 'bureau' | 'saves') => void
+  /** Put the office to work on the challenge of the day and show it. The career waits. */
+  openChallenge: () => void
+  /** Take the office off the challenge, back to the career. Nothing where it is not on. */
+  leaveChallenge: () => void
   /** Throw the career away and start a new one, then show the bureau. Designs are kept. */
   restartCareer: () => void
   /** The menu's Saves card. */
@@ -157,15 +161,7 @@ export function renderDesignScreen(first: Tender): Office {
   const daily: Daily = createDaily({
     storage,
     spec: () => spec,
-    changed: () => {
-      if (daily.on() && sandbox.on) {
-        sandbox.on = false
-        saveSandbox(storage, sandbox)
-      }
-      limits = limitsNow(careerLimits(bureau.career()))
-      marks = marksNow(tenderOf(bureau.career()).marks)
-      commit(() => undefined)
-    },
+    changed: challengeChanged,
     redraw: () => {
       if (tab === 'bureau') drawPanel()
     },
@@ -1530,6 +1526,17 @@ export function renderDesignScreen(first: Tender): Office {
     showTab()
   }
 
+  /** The challenge was switched on or off: work to its limits, or the career's again. */
+  function challengeChanged(): void {
+    if (daily.on() && sandbox.on) {
+      sandbox.on = false
+      saveSandbox(storage, sandbox)
+    }
+    limits = limitsNow(careerLimits(bureau.career()))
+    marks = marksNow(tenderOf(bureau.career()).marks)
+    commit(() => undefined)
+  }
+
   function firstShoot(): void {
     const old = BASELINE_SPEC.fireControl.night
     if (sandbox.on || daily.on() || spec.fireControl.night !== old || !firstShootDue(storage)) return
@@ -1551,6 +1558,16 @@ export function renderDesignScreen(first: Tender): Office {
   return {
     root,
     openTab,
+    openChallenge: () => {
+      daily.start()
+      challengeChanged()
+      openTab('bureau')
+    },
+    leaveChallenge: () => {
+      if (!daily.on()) return
+      daily.stop()
+      challengeChanged()
+    },
     restartCareer: () => {
       bureau.restart()
       openTab('bureau')

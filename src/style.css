@@ -1498,6 +1498,7 @@ html.on-start, html.on-start body { overflow: hidden; }
 .st-main:focus-visible, .st-shared-btn:focus-visible, .st-studio:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .st-extras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .st-extra { min-height: 48px; text-align: center; font-weight: 600; font-size: 1rem; }
+.st-extra-wide { grid-column: 1 / -1; }
 .st-shared {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1557,7 +1558,7 @@ html.on-start, html.on-start body { overflow: hidden; }
   .st-title { font-size: 4.6rem; }
   .st-choices, .st-help { margin: auto 0 0; padding-top: 10px; }
 }
-@media (orientation: portrait) and (max-height: 620px) {
-  .st-head { padding-top: 92px; }
+@media (orientation: portrait) and (max-height: 780px) {
+  .st-head { padding-top: clamp(92px, 100svh - 535px, 200px); }
   .st-title { font-size: 4.4rem; }
 }
