@@ -1963,6 +1963,12 @@ export const STRINGS = {
       read: 'Read the decision',
       won: 'Adopted. The army takes it into service as the {designation}.',
       lost: 'Not adopted. The bureau\'s tank placed {place} of {of}.',
+      reason: {
+        won: 'What put you ahead of {name}: {axis}, {mine} to {theirs}. It counts {weight} in 100.',
+        lost: 'What cost you most against {name}: {axis}, {mine} to {theirs}. It counts {weight} in 100.',
+        wonTests: 'What put you ahead of {name}: range tests failed, {mine} to {theirs}, at {off} marks each.',
+        lostTests: 'What cost you most against {name}: range tests failed, {mine} to {theirs}, at {off} marks each.',
+      },
       order: 'Order of merit',
       place: '{n}.',
       you: 'Your bureau',
