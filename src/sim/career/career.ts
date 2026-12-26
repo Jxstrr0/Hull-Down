@@ -48,6 +48,8 @@ export interface BidLine {
   unitCostKr: number
   /** Revisions the bidder made. */
   revisions: number
+  /** Set when the tank failed the armour trial: the army will not adopt it. Not there in decisions from before that rule. */
+  holed?: true
 }
 
 export interface Outcome {
@@ -328,6 +330,7 @@ export function designationOf(year: number, alreadyThatYear: number): string {
 function line(who: Bidder, bid: Trialled, score: BidScore, revisions: number): BidLine {
   return {
     who, legal: score.legal, axes: { ...score.axes }, failed: score.failed, total: score.total, unitCostKr: bid.sheet.unitCostKr, revisions,
+    ...(score.holed ? { holed: true as const } : {}),
   }
 }
 
@@ -340,7 +343,7 @@ function rivalLines(tender: Tender, seed: number): BidLine[] {
 
 /** The army's order of merit, best first. */
 function inOrder(lines: BidLine[]): BidLine[] {
-  return decide(lines.map((each) => ({ score: { legal: each.legal, total: each.total }, unitCostKr: each.unitCostKr }))).map((index) => lines[index]!)
+  return decide(lines.map((each) => ({ score: { legal: each.legal, total: each.total, holed: each.holed }, unitCostKr: each.unitCostKr }))).map((index) => lines[index]!)
 }
 
 /** True while the bureau may pass the tender over: nothing is decided and it has built nothing it could enter. */
@@ -373,7 +376,7 @@ export function enterTender(career: Career, prototypeNo: number): Career {
   const made = revisionsMade(career)
   const bids = inOrder([line('bureau', mine.bid, mine.score, made), ...rivalLines(tender, trialSeed(career))])
   const place = bids.findIndex((each) => each.who === 'bureau') + 1
-  const won = place === 1 && mine.score.legal
+  const won = place === 1 && mine.score.legal && !mine.score.holed
 
   const R = CAREER.reputation
   const beyond = Math.max(0, made - TENDER_RULES.revisions)

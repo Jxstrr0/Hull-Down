@@ -32,6 +32,8 @@ export interface BidScore {
   penalty: number
   /** What the army goes by. Never below nought. */
   total: number
+  /** True when it failed the armour trial. The army adopts no such tank, whatever its marks (Kelbo, 26 December 2026). */
+  holed: boolean
 }
 
 function clamp01(value: number): number {
@@ -151,21 +153,23 @@ export function scoreBid(bid: Trialled, tender: Tender): BidScore {
   const failed = range.tests - range.passes
   const penalty = failed * S.failedTest
   const legal = !sheet.issues.some((issue) => issue.severity === 'error')
-  return { legal, axes, weighted, failed, penalty, total: Math.max(0, weighted - penalty) }
+  return { legal, axes, weighted, failed, penalty, total: Math.max(0, weighted - penalty), holed: !range.armour.passed }
 }
 
 /**
  * The army's order of merit: places in the list of bids, best first. A bid
- * that breaks a limit goes to the bottom. Level bids go to the cheaper tank,
+ * that breaks a limit goes to the bottom, and one that failed the armour trial
+ * below every one that held, where the caller says which did. Level bids go to the cheaper tank,
  * then to the one that bid first.
  */
-export function decide(bids: readonly { score: Pick<BidScore, 'legal' | 'total'>; unitCostKr: number }[]): number[] {
+export function decide(bids: readonly { score: Pick<BidScore, 'legal' | 'total'> & Partial<Pick<BidScore, 'holed'>>; unitCostKr: number }[]): number[] {
   return bids
     .map((_, index) => index)
     .sort((a, b) => {
       const x = bids[a]!
       const y = bids[b]!
       if (x.score.legal !== y.score.legal) return x.score.legal ? -1 : 1
+      if (!x.score.holed !== !y.score.holed) return x.score.holed ? 1 : -1
       return y.score.total - x.score.total || x.unitCostKr - y.unitCostKr || a - b
     })
 }

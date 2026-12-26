@@ -443,6 +443,7 @@ export function createBureau(options: BureauOptions): Bureau {
         el('p', trial.score.failed > 0 ? 'bu-proto-fail' : 'bu-proto-sum', failedLine(trial.score, trial.bid.range)),
         el('p', 'bu-proto-total', trial.score.legal ? fill(M.total, { n: mark(trial.score.total) }) : M.illegal),
       )
+      if (trial.score.legal && trial.score.holed) item.append(el('p', 'bu-proto-fail', M.holed))
       const report = button(`report:${prototype.no}`, M.report)
       report.addEventListener('click', () => options.report(prototype, trial.bid))
       item.append(report)

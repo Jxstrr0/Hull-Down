@@ -42,7 +42,7 @@ try {
         `${SCORE_AXES.map((axis) => pad(Math.round(each.axes[axis]), 7)).join('')}${pad(each.illegal, 12)}`,
       )
     }
-    console.log(`  Leader: ${sim.leaderOf(tally)}.\n`)
+    console.log(`  Leader: ${sim.leaderOf(tally)}. No tank held the armour trial, so none was adopted: ${tally.noneHeld} of ${tally.seeds}.\n`)
   }
 
   console.log('Share of all tenders run:')

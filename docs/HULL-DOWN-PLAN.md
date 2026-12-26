@@ -146,7 +146,9 @@ contract carries a year label for flavour and to gate technology.
    platoon battles.
 5. **Revision.** Read the reports, change the design, rebuild. Each revision
    costs money and some of the committee's patience. Revisions are limited.
-6. **Decision.** The army scores every bid and picks a winner.
+6. **Decision.** The army scores every bid and picks a winner. A tank that
+   failed the armour trial cannot win, and a tender the bureau has built
+   nothing for can be passed over (Kelbo, 26 December 2026).
 7. **Production.** Set the build rate and quality level. Unit cost and
    reliability follow.
 8. **Service.** Over the next contracts, field reports arrive: breakdowns,

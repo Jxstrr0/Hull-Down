@@ -93,14 +93,16 @@ export function bidLine(line: BidLine): string {
   if (!line.legal) return C.decision.thrownOut
   const revisions = line.revisions === 0 ? C.decision.noRevisions
     : fill(line.revisions === 1 ? C.decision.oneRevision : C.decision.manyRevisions, { n: String(line.revisions) })
-  return fill(C.decision.line, { mark: mark(line.total), cost: money(line.unitCostKr), revisions })
+  const text = fill(C.decision.line, { mark: mark(line.total), cost: money(line.unitCostKr), revisions })
+  return line.holed ? `${text} · ${C.decision.holed}` : text
 }
 
 /** The army's decision in a sentence. */
 export function verdictLine(outcome: Outcome): string {
   if (outcome.won && outcome.designation) return fill(C.decision.won, { designation: outcome.designation })
-  if (outcome.entered === 0) return C.decision.passedOver
-  return fill(C.decision.lost, { place: String(outcome.place), of: String(outcome.bids.length) })
+  const lost = outcome.entered === 0 ? C.decision.passedOver : fill(C.decision.lost, { place: String(outcome.place), of: String(outcome.bids.length) })
+  // First of four, and still not adopted: say why nobody was.
+  return outcome.bids.some((line) => line.legal && !line.holed) ? lost : `${lost} ${C.decision.noneHeld}`
 }
 
 /**
@@ -113,6 +115,8 @@ export function reasonLine(outcome: Outcome, tender: Tender): string | null {
   const rival = outcome.bids.find((line) => line.who !== 'bureau')
   if (!mine?.legal || !rival?.legal) return null
   const R = C.decision.reason
+  if (mine.holed && !outcome.won) return R.holed
+  if (outcome.won && rival.holed) return fill(R.wonHeld, { name: bidderName(rival.who) })
   /** Marks each count was worth to the side that came out ahead. */
   const ahead = outcome.won ? 1 : -1
   let most = ahead * (rival.failed - mine.failed) * SCORING.failedTest

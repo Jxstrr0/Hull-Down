@@ -9,8 +9,8 @@ import { decide, scoreBid, trialBid, type BidScore } from '../src/sim/career/sco
 const T = TENDERS.improvedType1
 const base = scoreBid(trialBid(BASELINE_SPEC, T, 101), T)
 
-function scoreOf(total: number, legal = true): BidScore {
-  return { legal, axes: { protection: 0, firepower: 0, mobility: 0, reliability: 0, cost: 0 }, weighted: total, failed: 0, penalty: 0, total }
+function scoreOf(total: number, legal = true, holed = false): BidScore {
+  return { legal, axes: { protection: 0, firepower: 0, mobility: 0, reliability: 0, cost: 0 }, weighted: total, failed: 0, penalty: 0, total, holed }
 }
 
 describe('the tenders', () => {
@@ -114,6 +114,13 @@ describe('the decision', () => {
 
   it('puts a bid that breaks a limit last, whatever its marks', () => {
     expect(decide([{ score: scoreOf(90, false), unitCostKr: 1 }, { score: scoreOf(40), unitCostKr: 2 }])).toEqual([1, 0])
+  })
+
+  it('puts a tank that failed the armour trial behind every one that held', () => {
+    expect(decide([{ score: scoreOf(90, true, true), unitCostKr: 1 }, { score: scoreOf(40), unitCostKr: 2 }])).toEqual([1, 0])
+    expect(decide([{ score: scoreOf(20, false), unitCostKr: 1 }, { score: scoreOf(10, true, true), unitCostKr: 2 }])).toEqual([1, 0])
+    // A decision from before the rule does not say who held, and stands as it was.
+    expect(decide([{ score: { legal: true, total: 50 }, unitCostKr: 1 }, { score: { legal: true, total: 60 }, unitCostKr: 1 }])).toEqual([1, 0])
   })
 
   it('gives level bids to the cheaper tank, then to the first to bid', () => {

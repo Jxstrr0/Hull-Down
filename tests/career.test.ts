@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { BASELINE_SPEC } from '../src/data/baseline'
 import { BODIES, CAREER, STANDARD_PARTS } from '../src/data/career'
 import { BUREAU_IDS } from '../src/data/opponents'
-import { TENDER_RULES, TENDERS } from '../src/data/tenders'
+import { TENDER_IDS, TENDER_RULES, TENDERS } from '../src/data/tenders'
+import { cleanCareer } from '../src/persist/careerCodec'
 import {
   buildBlock, buildPrototype, designationOf, enterTender, newCareer, prototypeCostKr, prototypeTrial, revisionsLeft,
   revisionsMade, standardShare, tenderOf, trialSeed, type Career,
 } from '../src/sim/career/career'
 import type { VehicleSpec } from '../src/sim/vehicle/spec'
+import { reasonLine } from '../src/ui/careerWords'
 
 const SLOW = 30_000
 const T = TENDERS.improvedType1
@@ -134,7 +136,12 @@ describe('the decision', () => {
     for (const career of outcomes) {
       const outcome = career.outcome!
       expect(outcome.bids.map((each) => each.who).sort()).toEqual(['bureau', ...BUREAU_IDS].sort())
-      for (let i = 1; i < outcome.bids.length; i++) expect(outcome.bids[i]!.total).toBeLessThanOrEqual(outcome.bids[i - 1]!.total)
+      for (let i = 1; i < outcome.bids.length; i++) {
+        const [ahead, behind] = [outcome.bids[i - 1]!, outcome.bids[i]!]
+        // A tank that failed the armour trial comes after every one that held.
+        if (ahead.holed) expect(behind.holed).toBe(true)
+        if (ahead.holed === behind.holed) expect(behind.total).toBeLessThanOrEqual(ahead.total)
+      }
       expect(outcome.bids[outcome.place - 1]!.who).toBe('bureau')
       expect(outcome.won).toBe(outcome.place === 1)
     }
@@ -154,6 +161,21 @@ describe('the decision', () => {
     expect(won.reputation.army).toBe(CAREER.reputation.start + CAREER.reputation.army.won)
     expect(won.outcome!.standing.army).toBe(CAREER.reputation.army.won)
   })
+
+  it('never adopts a tank that fails the armour trial, however good its marks', () => {
+    // No armour at all, light and cheap: it used to win the last tender every time.
+    const can = tank((spec) => {
+      for (const zone of Object.keys(spec.armour) as (keyof VehicleSpec['armour'])[]) spec.armour[zone] = []
+    })
+    const career = enterTender(buildPrototype({ ...newCareer(7), tenderNo: TENDER_IDS.indexOf('tank2016'), budgetKr: 60_000_000 }, can), 1)
+    const outcome = career.outcome!
+    expect(outcome.bids.find((each) => each.who === 'bureau')!.holed).toBe(true)
+    expect(outcome.won).toBe(false)
+    expect(outcome.designation).toBeNull()
+    expect(career.adopted).toEqual([])
+    expect(reasonLine(outcome, TENDERS.tank2016)).toContain('failed the armour trial')
+    expect(cleanCareer(JSON.parse(JSON.stringify(career)))!.outcome).toEqual(outcome)
+  }, SLOW)
 
   it('adopts nothing from a loser, lowers the army\'s opinion, and the career goes on', () => {
     const lost = [1, 2, 3, 4, 5, 6].map((seed) => decided(BASELINE_SPEC, seed)).find((career) => !career.outcome!.won)!

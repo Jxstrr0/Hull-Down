@@ -23,6 +23,8 @@ export interface BureauTally {
 export interface TenderTally {
   tender: TenderId
   seeds: number
+  /** Runs in which no bureau's tank held the armour trial. The army adopts none then; the best mark is still counted as the win. */
+  noneHeld?: number
   bureaus: Record<BureauId, BureauTally>
 }
 
@@ -43,8 +45,10 @@ function emptyTally(): BureauTally {
 export function tallyTender(tender: TenderId, seeds: readonly number[]): TenderTally {
   const bureaus = {} as Record<BureauId, BureauTally>
   for (const bureau of BUREAU_IDS) bureaus[bureau] = emptyTally()
+  let noneHeld = 0
   for (const seed of seeds) {
     const run = rivalsOnly(tender, seed)
+    if (run.bids.every((each) => each.score.holed)) noneHeld++
     bureaus[run.winner].wins++
     for (const each of run.bids) {
       const tally = bureaus[each.bureau]
@@ -54,7 +58,7 @@ export function tallyTender(tender: TenderId, seeds: readonly number[]): TenderT
       for (const axis of SCORE_AXES) tally.axes[axis] += each.score.axes[axis] / seeds.length
     }
   }
-  return { tender, seeds: seeds.length, bureaus }
+  return { tender, seeds: seeds.length, noneHeld, bureaus }
 }
 
 /** Every tender in the career. */
