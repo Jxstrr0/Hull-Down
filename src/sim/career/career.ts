@@ -17,8 +17,8 @@ import { buildStatSheet } from '../vehicle/stats'
 import { generationOf, partKey } from '../vehicle/tech'
 import { rivalBid } from './rival'
 import { decide, scoreBid, trialBid, type BidScore, type Trialled } from './score'
-import { fieldReport, serviceUnitCostKr, type FieldReport } from './service'
-import { askMeasure, fixedPartsChanged, massCeilingT, type Upgrade, type UpgradeAsk } from './upgrade'
+import { askOf, fieldReport, serviceUnitCostKr, type FieldReport } from './service'
+import { askCanBeMet, askMeasure, fixedPartsChanged, massCeilingT, type Upgrade, type UpgradeAsk } from './upgrade'
 
 /**
  * Six since the anti-aircraft gun vehicle tender of 2012 came in before
@@ -495,8 +495,12 @@ export function serviceYear(career: Career, index: number): Career {
   // The army opens a contract on what the year showed, if it has none open and the tank has service and room left.
   // A contract still open when the tank's service ends lapses.
   const last = year >= SERVICE.years
-  const opens = !tank.contract && !last && upgradesLeft(tank) > 0 ? report.ask : null
-  const adopted = career.adopted.map((each, at) => (at === index ? { ...each, years: year, contract: last ? null : opens ?? each.contract } : each))
+  // It asks only for what a package could give, and lets go of an open contract that none can meet, so that does not hold up the next.
+  const limits = upgradeLimits(career, tank)
+  const possible = (ask: UpgradeAsk): boolean => askCanBeMet(ask, serviceSpec(tank), limits)
+  const open = tank.contract && possible(tank.contract) ? tank.contract : null
+  const contract = last ? null : open ?? (upgradesLeft(tank) > 0 ? askOf(report, possible) : null)
+  const adopted = career.adopted.map((each, at) => (at === index ? { ...each, years: year, contract } : each))
   return { ...career, reputation, budgetKr: career.budgetKr + report.royaltyKr, adopted }
 }
 

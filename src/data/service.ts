@@ -91,7 +91,7 @@ export const SERVICE = {
     /** What cannot be changed on a tank that is already built: the hull, the turret, the gun and what they are built round. */
     fixed: [
       'hull.size', 'hull.glacisAngleDeg', 'hull.engineAt', 'turret.shape', 'turret.ringMm', 'gun', 'loading',
-      'runningGear.suspension', 'runningGear.roadWheels', 'powerpack.cooling',
+      'runningGear.layout', 'runningGear.suspension', 'runningGear.roadWheels', 'powerpack.cooling',
     ],
     /** Working the package up and proving it costs this many of the tank. */
     workUnits: 1,

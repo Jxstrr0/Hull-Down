@@ -8,7 +8,7 @@ import {
   upgradeBlock, upgradeCostKr, upgradesLeft, type Career,
 } from '../src/sim/career/career'
 import { askOf } from '../src/sim/career/service'
-import { askMeasure, fixedPartsChanged, massCeilingT } from '../src/sim/career/upgrade'
+import { askCanBeMet, askMeasure, fixedPartsChanged, massCeilingT } from '../src/sim/career/upgrade'
 import type { VehicleSpec } from '../src/sim/vehicle/spec'
 import { buildStatSheet } from '../src/sim/vehicle/stats'
 
@@ -61,7 +61,26 @@ describe('measuring a package', () => {
     expect(askMeasure({ kind: 'firstShot' }, SHEET, SHEET).met).toBe(false)
   })
 
+  it('knows when nothing could give the army what it asks', () => {
+    const limits = TENDERS.tank2001.limits
+    for (const kind of ['firstShot', 'workload', 'comfort'] as const) expect(askCanBeMet({ kind }, LASER, T.limits)).toBe(true)
+    // The best of everything the tender allows: there is no quicker first shot to be had.
+    const best = tank(LASER, (spec) => {
+      Object.assign(spec.fireControl, { sight: 'improvedDaySight', stabiliser: 'twoPlane', computer: 'digital', night: 'thermal', commanderSight: true })
+      spec.crew.comfort = 'improved'
+      spec.powerpack.transmission = 'hydro50'
+    })
+    expect(askCanBeMet({ kind: 'firstShot' }, best, limits)).toBe(false)
+    // The year's next lesson is asked for instead.
+    const year = { ...reportOf(serving(), 0, 1)!, complaints: [{ kind: 'workload' }, { kind: 'comfort' }] as never }
+    expect(askOf(year)).toEqual({ kind: 'workload' })
+    expect(askOf(year, (ask) => ask.kind !== 'workload')).toEqual({ kind: 'comfort' })
+    expect(askOf(year, () => false)).toBeNull()
+  }, SLOW)
+
   it('knows what cannot be changed on a built tank', () => {
+    // Nothing turns wheels into tracks on a vehicle already built.
+    expect(fixedPartsChanged(tank(LASER, (spec) => { spec.runningGear.layout = 'wheels8' }), LASER)).toEqual(['runningGear.layout'])
     expect(fixedPartsChanged(LASER, EASIER)).toEqual([])
     const rebuilt = tank(LASER, (spec) => { spec.turret.ringMm += 100; spec.hull.glacisAngleDeg -= 2 })
     expect(fixedPartsChanged(LASER, rebuilt)).toEqual(['hull.glacisAngleDeg', 'turret.ringMm'])
@@ -79,6 +98,22 @@ describe('upgrade contracts', () => {
     expect(career.adopted[0]!.contract).toEqual({ kind: 'workload' })
     // A second year does not replace the contract that is open.
     expect(serviceYear(career, 0).adopted[0]!.contract).toEqual({ kind: 'workload' })
+  }, SLOW)
+
+  it('let go of one that no package can meet, so it does not hold up the next', () => {
+    const career = serving()
+    // A contract that can be met stays open.
+    const stuck: Career = { ...career, adopted: [{ ...career.adopted[0]!, contract: { kind: 'firstShot' } }] }
+    expect(serviceYear(stuck, 0).adopted[0]!.contract).toEqual({ kind: 'firstShot' })
+    const limits = T.limits
+    const quick = tank(LASER, (spec) => {
+      Object.assign(spec.fireControl, { sight: 'improvedDaySight', stabiliser: 'twoPlane', computer: 'electronic', commanderSight: true })
+      spec.crew.comfort = 'improved'
+    })
+    if (askCanBeMet({ kind: 'firstShot' }, quick, limits)) throw new Error('the test needs a tank with the quickest first shot')
+    // An old save can hold one that cannot.
+    const best: Career = { ...stuck, adopted: [{ ...stuck.adopted[0]!, spec: quick }] }
+    expect(serviceYear(best, 0).adopted[0]!.contract).not.toEqual({ kind: 'firstShot' })
   }, SLOW)
 
   it('say why a design cannot be fitted', () => {
