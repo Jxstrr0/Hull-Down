@@ -494,6 +494,8 @@ body {
   font-size: 1.4rem;
   cursor: pointer;
 }
+/* Up or down on a slider scrolls the page (src/ui/sliders.ts). */
+input[type='range'] { touch-action: pan-y; }
 .num-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--ink); }
 
 /* Armour tab: a row of zones, what the zone stops, its section, its layers. */
