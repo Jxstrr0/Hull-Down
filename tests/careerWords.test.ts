@@ -87,7 +87,10 @@ describe('the career in words', () => {
   })
 
   it('has a sentence for every reason the shop says no', () => {
-    for (const block of ['decided', 'illegal', 'same', 'noRevisions', 'noMoney'] as const) expect(blockLine(block).length).toBeGreaterThan(10)
+    for (const block of ['decided', 'illegal', 'same', 'noRevisions', 'noMoney'] as const) expect(blockLine(block, 1).length).toBeGreaterThan(10)
+    // With nothing built there is nothing to enter: the way out is a cheaper tank or passing the tender over.
+    expect(blockLine('noMoney', 0)).not.toContain('Enter')
+    expect(blockLine('noMoney', 0)).toContain('pass this tender over')
   })
 
   it('says which count decided it', () => {

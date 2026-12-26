@@ -1897,6 +1897,7 @@ export const STRINGS = {
       about: 'New technology has to be worked up before it can be fitted. Each project is paid for once, out of the budget ({budget}), and stays with the bureau from tender to tender.',
       cost: 'Costs {cost}',
       pay: 'Research it ({cost})',
+      payConfirm: 'Tap again to pay {cost}. That leaves {left}.',
       done: 'Done',
       needs: 'Needs first: {names}',
       noMoney: 'The budget will not cover it.',
@@ -1937,7 +1938,11 @@ export const STRINGS = {
         noRevisions: 'There are no revisions left. Enter one of the prototypes.',
         noMoney: 'The bureau cannot pay for it. Enter one of the prototypes, or draw a cheaper tank.',
       },
+      noMoneyFirst: 'The bureau cannot pay for it. Draw a cheaper tank, or pass this tender over.',
       toFaults: 'See the faults',
+      passAbout: 'You can also pass this tender over and wait for the next grant. Nothing is built, and the army and the ministry will think a little less of the bureau.',
+      pass: 'Pass this tender over',
+      passConfirm: 'Tap again to pass it over. This ends the tender.',
     },
     marks: {
       heading: 'Prototypes for this tender',
@@ -1963,6 +1968,7 @@ export const STRINGS = {
       read: 'Read the decision',
       won: 'Adopted. The army takes it into service as the {designation}.',
       lost: 'Not adopted. The bureau\'s tank placed {place} of {of}.',
+      passedOver: 'Passed over. The bureau entered nothing, so the army chose from the others.',
       reason: {
         won: 'What put you ahead of {name}: {axis}, {mine} to {theirs}. It counts {weight} in 100.',
         lost: 'What cost you most against {name}: {axis}, {mine} to {theirs}. It counts {weight} in 100.',

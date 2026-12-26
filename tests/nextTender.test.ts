@@ -2,14 +2,16 @@ import { STRINGS } from '../src/data/strings'
 // Moving the career on from one tender to the next.
 import { describe, expect, it } from 'vitest'
 import { BASELINE_SPEC } from '../src/data/baseline'
+import { CAREER } from '../src/data/career'
 import { BUREAU_IDS } from '../src/data/opponents'
 import { MARKS_GEN2 } from '../src/data/range'
 import { TENDER_IDS, TENDERS } from '../src/data/tenders'
 import { TUNING } from '../src/data/tuning'
 import { cleanCareer } from '../src/persist/careerCodec'
 import {
-  CAREER_FORMAT, buildBlock, buildPrototype, enterTender, newCareer, nextTender, research, tenderIdOf, tenderOf, tendersLeft, trialSeed, upgradeLimits,
+  canPassOver, passOver, CAREER_FORMAT, buildBlock, buildPrototype, enterTender, newCareer, nextTender, research, tenderIdOf, tenderOf, tendersLeft, trialSeed, upgradeLimits,
 } from '../src/sim/career/career'
+import { verdictLine } from '../src/ui/careerWords'
 import { rivalBid } from '../src/sim/career/rival'
 import { buildStatSheet, gunRingMm, type VehicleSpec } from '../src/sim/vehicle'
 
@@ -161,6 +163,32 @@ describe('going on to the next tender', () => {
     expect(decided.tenderNo).toBe(0)
     expect(decided.outcome).not.toBeNull()
   }, SLOW)
+
+  it('can always be reached: a tender may be passed over with no money left', () => {
+    const broke = { ...start, tenderNo: TENDER_IDS.indexOf('scout2004'), budgetKr: 0 }
+    expect(canPassOver(broke)).toBe(true)
+    const passed = passOver(broke)
+    const outcome = passed.outcome!
+    expect(outcome).toMatchObject({ entered: 0, won: false, designation: null, place: BUREAU_IDS.length + 1 })
+    expect(outcome.bids.map((bid) => bid.who).sort()).toEqual([...BUREAU_IDS].sort())
+    // It counts as a bid not adopted.
+    expect(passed.adopted).toEqual([])
+    expect(passed.reputation.army).toBe(start.reputation.army + CAREER.reputation.army.lower)
+    expect(passed.reputation.ministry).toBe(start.reputation.ministry + CAREER.reputation.ministry.lost)
+    expect(verdictLine(outcome)).toContain('Passed over')
+    // The decision survives a save, and a save cannot pretend to one after building.
+    expect(cleanCareer(JSON.parse(JSON.stringify(passed)))).toEqual(passed)
+    expect(cleanCareer({ ...passed, prototypes: decided.prototypes })!.outcome).toBeNull()
+    const next = nextTender(passed)
+    expect(tenderIdOf(next)).toBe('spg2008')
+    expect(next.budgetKr).toBe(TENDERS.spg2008.grantKr)
+  }, SLOW)
+
+  it('is not passed over once there is a prototype to enter, or a decision', () => {
+    expect(canPassOver(buildPrototype(start, NIGHT))).toBe(false)
+    expect(canPassOver(decided)).toBe(false)
+    expect(() => passOver(decided)).toThrow()
+  })
 
   it('stops at the last tender', () => {
     const second = onward(decided)

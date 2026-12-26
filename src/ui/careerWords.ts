@@ -70,8 +70,8 @@ export function failedLine(score: BidScore, range: RangeReport): string {
 }
 
 /** Why the shop will not build the design, in a sentence. */
-export function blockLine(block: BuildBlock): string {
-  return C.build.blocks[block]
+export function blockLine(block: BuildBlock, built: number): string {
+  return block === 'noMoney' && built === 0 ? C.build.noMoneyFirst : C.build.blocks[block]
 }
 
 /** What is left of the bureau's revisions. */
@@ -99,6 +99,7 @@ export function bidLine(line: BidLine): string {
 /** The army's decision in a sentence. */
 export function verdictLine(outcome: Outcome): string {
   if (outcome.won && outcome.designation) return fill(C.decision.won, { designation: outcome.designation })
+  if (outcome.entered === 0) return C.decision.passedOver
   return fill(C.decision.lost, { place: String(outcome.place), of: String(outcome.bids.length) })
 }
 
