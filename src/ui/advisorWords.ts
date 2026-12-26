@@ -57,7 +57,7 @@ export function remarkText(remark: Remark): string {
     case 'missionClose':
       return fill(R[remark.kind], numbers(remark, plain))
     case 'top':
-      return fill(R.top, numbers(remark, (value) => missed(value, remark.limit ?? value, 0)))
+      return fill(R.top, { ...numbers(remark, plain), value: missed(remark.value ?? 0, remark.limit ?? 0, 0) })
     case 'drill':
     case 'sprint':
       if (remark.kind === 'sprint' && remark.value === undefined) return R.sprintNever

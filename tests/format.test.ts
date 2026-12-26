@@ -13,7 +13,7 @@ describe('a figure that missed its mark', () => {
   })
 
   it('in the engineer\'s words and the faults', () => {
-    expect(remarkText({ kind: 'top', part: 'powerpack.engine', value: 54.93, limit: 55 })).toContain('54.9 km/h')
+    expect(remarkText({ kind: 'top', part: 'powerpack.engine', value: 54.93, limit: 55 })).toBe('It tops out at 54.9 km/h where the tender asks 55.')
     const limit = TENDERS.improvedType1.limits.maxMassT
     const words = (value: number) => issueText({ code: 'overMassLimit', severity: 'error', part: 'armour', value, limit })
     expect(words(limit + 0.036)).toContain((limit + 0.036).toFixed(2))
