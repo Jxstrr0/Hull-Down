@@ -21,8 +21,12 @@ export function cacheName(version, fingerprint) {
   return `${PREFIX}${version}-${fingerprint}`
 }
 
-export function workerSource(template, cache, files) {
-  return template.replace("'__CACHE__'", JSON.stringify(cache)).replace("['__FILES__']", JSON.stringify(files))
+/** `prints` is each file's fingerprint, in the order of `files`. */
+export function workerSource(template, cache, files, prints) {
+  return template
+    .replace("'__CACHE__'", JSON.stringify(cache))
+    .replace("['__FILES__']", JSON.stringify(files))
+    .replace("['__PRINTS__']", JSON.stringify(prints))
 }
 
 function filesIn(root, dir = root) {
@@ -43,12 +47,15 @@ function main() {
   const hash = createHash('sha256')
   // The worker's own code counts too: a change to it is a new version.
   hash.update(template)
+  const prints = []
   for (const file of files) {
+    const bytes = readFileSync(join(dist, file === './' ? 'index.html' : file))
     hash.update(file)
-    hash.update(readFileSync(join(dist, file === './' ? 'index.html' : file)))
+    hash.update(bytes)
+    prints.push(createHash('sha256').update(bytes).digest('hex').slice(0, 16))
   }
   const cache = cacheName(version, hash.digest('hex').slice(0, 8))
-  writeFileSync(join(dist, WORKER), workerSource(template, cache, files))
+  writeFileSync(join(dist, WORKER), workerSource(template, cache, files, prints))
   console.log(`Service worker: ${files.length} files in cache ${cache}.`)
 }
 
