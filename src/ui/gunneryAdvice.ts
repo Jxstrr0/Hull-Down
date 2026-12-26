@@ -2,12 +2,12 @@
 // would mend a failure, and how to describe where a shot fell. No DOM in
 // here, so it can be tested.
 import { GUNNERY } from '../data/gunnery'
-import type { ComputerId } from '../data/parts'
+import type { ComputerId, NightSightId } from '../data/parts'
 import type { Generation } from '../data/tech'
 import type { STRINGS } from '../data/strings'
 import type { GunneryRun, MissCause, ShotRecord, TurretPartId } from '../sim/trials'
-import type { StatSheet, VehicleSpec } from '../sim/vehicle'
-import { available } from '../sim/vehicle/tech'
+import type { Limits, StatSheet, VehicleSpec } from '../sim/vehicle'
+import { available, partKey } from '../sim/vehicle/tech'
 
 type FixPart = keyof typeof STRINGS.controls
 
@@ -42,10 +42,20 @@ export function faultFix(part: TurretPartId): FixPart {
   return `fireControl.${part}`
 }
 
-/** The control that would have got more hits in this test. */
-export function hitsFix(run: GunneryRun, sheet: StatSheet, spec: VehicleSpec): FixPart {
+/** True when a night sight that sees farther can be fitted now. */
+function betterNightSight(spec: VehicleSpec, limits: Pick<Limits, 'generation' | 'locked'>): boolean {
+  const sights = GUNNERY.nightSights
+  return (Object.keys(sights) as NightSightId[]).some((id) => sights[id].seeM > sights[spec.fireControl.night].seeM
+    && available('fireControl.night', id, limits.generation ?? 1) && !limits.locked?.includes(partKey('fireControl.night', id)))
+}
+
+/** The control that would have got more hits in this test. Null when the only trouble was targets never seen, and no better sight can be had. */
+export function hitsFix(run: GunneryRun, sheet: StatSheet, spec: VehicleSpec, limits: Pick<Limits, 'generation' | 'locked'> = {}): FixPart | null {
   const missed = run.targets.filter((target) => target.shots.length > 0 && !target.hit).length
-  if (run.unseen >= missed && run.unseen >= run.tooSlow && run.unseen > 0) return 'fireControl.night'
+  if (run.unseen >= missed && run.unseen >= run.tooSlow && run.unseen > 0) {
+    if (betterNightSight(spec, limits)) return 'fireControl.night'
+    if (missed === 0) return null
+  }
   // A tank that stops for every shot has no time for a second one.
   if (run.halted) return 'fireControl.stabiliser'
   if (run.tooSlow >= missed && run.tooSlow > 0) return slowFix(sheet, spec)

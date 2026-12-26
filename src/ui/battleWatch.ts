@@ -149,9 +149,11 @@ export function createBattleWatch(battle: BattleResult, battleNo: number, mine: 
     let heardS = 0
     try {
       // The tank kit comes alongside the scene; if it cannot, tanks are drawn plainer.
-      const kitComing = import('../render/kitPieces').then((kit) => kit.loadTankKit())
-      const { openBattleView } = await import('../render/battleScene')
-      await kitComing
+      // Waited for together, or losing the signal would leave one failure for the crash screen to find.
+      const [{ openBattleView }] = await Promise.all([
+        import('../render/battleScene'),
+        import('../render/kitPieces').then((kit) => kit.loadTankKit()),
+      ])
       if (closed) return
       view = openBattleView({
         host: stage,

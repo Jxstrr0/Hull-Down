@@ -4,7 +4,7 @@
 import { ADVISOR_MODES, type AdvisorMode } from '../data/advisor'
 import { BODIES } from '../data/career'
 import { CUSTOMER_IDS, CUSTOMERS, EXPORT_DESK, NEED_IDS, NEED_KINDS, type CustomerId, type NeedId } from '../data/export'
-import { RESEARCH } from '../data/research'
+import { RESEARCH, type ResearchId } from '../data/research'
 import { BUILD_QUALITIES, BUILD_RATES, SERVICE, type Production } from '../data/service'
 import { STRINGS, fill } from '../data/strings'
 import { SCORE_AXES, SCORING, TENDER_IDS, TENDER_RULES, type Tender } from '../data/tenders'
@@ -14,7 +14,7 @@ import { GUIDE } from '../data/guide'
 import { buys, customerChecks, exportOpen, saleBlock, strained, saleFeeKr, secrets, sell, sellVariant, variantBlock, variantCostKr, variantDesignation, variantFixed } from '../sim/career/exportDesk'
 import { intelFiles } from '../sim/career/intel'
 import {
-  buildBlock, buildPrototype, enterTender, research, researchBlock, researchOpen, fitUpgrade, newCareer, nextTender, tendersLeft, prototypeCostKr, prototypeTrial, reportOf, serviceDesignation,
+  buildBlock, buildPrototype, canPassOver, enterTender, passOver, research, researchBlock, researchOpen, fitUpgrade, newCareer, nextTender, tendersLeft, prototypeCostKr, prototypeTrial, reportOf, serviceDesignation,
   sameTank, serviceSpec, serviceYear, serviceYearsLeft, startProduction, tenderIdOf, tenderOf, upgradeBlock, upgradeLimits, upgradesLeft, type Adopted,
   type Career, type Prototype,
 } from '../sim/career/career'
@@ -105,6 +105,10 @@ export function createBureau(options: BureauOptions): Bureau {
   let restartArmed = false
   /** True once "go on to the next tender" has been tapped once. */
   let nextArmed = false
+  /** The same for "pass this tender over". */
+  let passArmed = false
+  /** The research whose button has been tapped once. */
+  let researchArmed: ResearchId | null = null
   let deciding = false
   let working = false
   /** The rate and quality picked for a tank whose production has not started. */
@@ -126,7 +130,7 @@ export function createBureau(options: BureauOptions): Bureau {
     career = next
     if (moved) options.tender(tenderOf(career))
     kept = saveCareer(storage, career)
-    keepStamp(career)
+    if (kept) keepStamp(career)
     career.adopted.forEach((_, index) => file(index))
   }
 
@@ -318,12 +322,13 @@ export function createBureau(options: BureauOptions): Bureau {
     )
     const block = buildBlock(career, spec)
     if (block) {
-      box.append(el('p', 'ctl-issue', blockLine(block)))
+      box.append(el('p', 'ctl-issue', blockLine(block, career.prototypes.length)))
       if (block === 'illegal') {
         const faults = button('bureau:faults', S.toFaults)
         faults.addEventListener('click', options.toFaults)
         box.append(faults)
       }
+      if (canPassOver(career)) box.append(...drawPassOver())
       return box
     }
     const build = button('bureau:build', fill(S.build, { n: String(career.prototypes.length + 1) }), 'btn btn-go')
@@ -331,13 +336,37 @@ export function createBureau(options: BureauOptions): Bureau {
       const now = options.spec()
       if (buildBlock(career, now)) return
       keep(buildPrototype(career, now))
+      passArmed = false
+      deciding = false
       armed = null
       options.redraw()
       // What the range makes of it is the next thing to read.
       options.show('prototypes')
     })
     box.append(build)
+    if (canPassOver(career)) box.append(...drawPassOver())
     return box
+  }
+
+  /** The way on for a bureau that cannot, or will not, bid. Offered until it has built something to enter. */
+  function drawPassOver(): HTMLElement[] {
+    const S = C.build
+    if (deciding) {
+      later(() => {
+        deciding = false
+        if (!canPassOver(career)) return
+        keep(passOver(career))
+        if (career.outcome) showDecision(career.outcome, tenderOf(career), () => options.show('decision'))
+      })
+      return [el('p', 'bu-busy', C.marks.deciding)]
+    }
+    const pass = button('bureau:pass', passArmed ? S.passConfirm : S.pass, passArmed ? 'btn btn-armed' : 'btn')
+    pass.addEventListener('click', () => {
+      if (passArmed) deciding = true
+      passArmed = !passArmed
+      options.redraw()
+    })
+    return [el('p', 'ctl-note', S.passAbout), pass]
   }
 
   /** The research the tender's generation offers. Nothing when it offers none. */
@@ -362,10 +391,16 @@ export function createBureau(options: BureauOptions): Bureau {
           item.append(el('p', 'ctl-issue', fill(R.needs, { names: first.join(', ') })))
         } else if (block) item.append(el('p', 'ctl-issue', R.noMoney))
         else {
-          const pay = button(`bureau:research:${id}`, fill(R.pay, { cost: money(project.costKr) }), 'btn btn-go')
+          const on = researchArmed === id
+          const words = { cost: money(project.costKr), left: money(career.budgetKr - project.costKr) }
+          const pay = button(`bureau:research:${id}`, fill(on ? R.payConfirm : R.pay, words), on ? 'btn btn-armed' : 'btn btn-go')
           pay.addEventListener('click', () => {
             if (researchBlock(career, id)) return
-            keep(research(career, id))
+            if (!on) researchArmed = id
+            else {
+              researchArmed = null
+              keep(research(career, id))
+            }
             options.redraw()
           })
           item.append(pay)
@@ -408,6 +443,7 @@ export function createBureau(options: BureauOptions): Bureau {
         el('p', trial.score.failed > 0 ? 'bu-proto-fail' : 'bu-proto-sum', failedLine(trial.score, trial.bid.range)),
         el('p', 'bu-proto-total', trial.score.legal ? fill(M.total, { n: mark(trial.score.total) }) : M.illegal),
       )
+      if (trial.score.legal && trial.score.holed) item.append(el('p', 'bu-proto-fail', M.holed))
       const report = button(`report:${prototype.no}`, M.report)
       report.addEventListener('click', () => options.report(prototype, trial.bid))
       item.append(report)
@@ -491,6 +527,8 @@ export function createBureau(options: BureauOptions): Bureau {
         return
       }
       nextArmed = false
+      passArmed = false
+      researchArmed = null
       armed = null
       trials = new Map()
       read = null
@@ -928,6 +966,8 @@ export function createBureau(options: BureauOptions): Bureau {
   function restart(): void {
     restartArmed = false
     nextArmed = false
+    passArmed = false
+    researchArmed = null
     armed = null
     trials = new Map()
     reports = new Map()

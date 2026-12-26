@@ -11,7 +11,7 @@ import { ROOT, readRepoFile } from './helpers'
 interface MakeSw {
   precacheList: (files: string[]) => string[]
   cacheName: (version: string, fingerprint: string) => string
-  workerSource: (template: string, cache: string, files: string[]) => string
+  workerSource: (template: string, cache: string, files: string[], prints: string[]) => string
 }
 
 const SCRIPT = join(ROOT, 'scripts/make-sw.mjs')
@@ -19,7 +19,8 @@ const load = async (): Promise<MakeSw> => (await import(/* @vite-ignore */ SCRIP
 
 const ORIGIN = 'https://game.test'
 const CACHE = 'hulldown-0.0.0.0-abc'
-const FILES = ['./', 'assets/index-1.js', 'audio/gun.mp3']
+const FILES = ['./', 'assets/index-1.js', 'audio/gun.mp3', 'passport-stamp.html']
+const PRINTS = ['p1', 'p2', 'p3', 'p4']
 
 interface FakeRequest {
   url: string
@@ -30,12 +31,13 @@ interface FakeRequest {
 type Listener = (event: Record<string, unknown>) => void
 
 /** The worker, built and started in a pretend browser that already holds some caches. */
-async function boot(existing: string[]) {
+async function boot(existing: string[], held: Record<string, Record<string, unknown>> = {}) {
   const { workerSource } = await load()
-  const source = workerSource(readRepoFile('scripts/sw.template.js'), CACHE, FILES)
-  const stores = new Map<string, Map<string, string>>(existing.map((name) => [name, new Map()]))
+  const source = workerSource(readRepoFile('scripts/sw.template.js'), CACHE, FILES, PRINTS)
+  const stores = new Map<string, Map<string, unknown>>(existing.map((name) => [name, new Map(Object.entries(held[name] ?? {}))]))
   const listeners = new Map<string, Listener>()
   const fetched: string[] = []
+  const downloaded: string[] = []
   let skipped = 0
   const key = (request: FakeRequest | string): string =>
     new URL(typeof request === 'string' ? request : request.url, `${ORIGIN}/`).pathname
@@ -46,8 +48,12 @@ async function boot(existing: string[]) {
       const store = stores.get(name)!
       return {
         addAll: async (requests: FakeRequest[]) => {
-          for (const request of requests) store.set(key(request), `kept ${key(request)}`)
+          for (const request of requests) {
+            downloaded.push(key(request))
+            store.set(key(request), `kept ${key(request)}`)
+          }
         },
+        put: async (request: FakeRequest | string, response: unknown) => void store.set(key(request), response),
         match: async (request: FakeRequest | string) => store.get(key(request)),
       }
     },
@@ -88,14 +94,35 @@ async function boot(existing: string[]) {
   const get = (path: string, mode = 'no-cors', method = 'GET') =>
     fire('fetch', { request: { url: new URL(path, `${ORIGIN}/`).href, method, mode } })
 
-  return { stores, fetched, fire, get, skipped: () => skipped }
+  return { stores, fetched, downloaded, fire, get, skipped: () => skipped }
 }
 
 describe('service worker', () => {
   it('keeps every file of this version when it installs', async () => {
     const sw = await boot([])
     await sw.fire('install')
-    expect([...sw.stores.get(CACHE)!.keys()]).toEqual(['/', '/assets/index-1.js', '/audio/gun.mp3'])
+    expect([...sw.stores.get(CACHE)!.keys()]).toEqual(['/', '/assets/index-1.js', '/audio/gun.mp3', '/passport-stamp.html', '/sw-files.json'])
+  })
+
+  it('downloads only what has changed since the last version', async () => {
+    const last = 'hulldown-0.0.0.0-old'
+    const prints = { './': 'other', 'assets/index-1.js': 'p2', 'audio/gun.mp3': 'p3' }
+    const sw = await boot([last], {
+      [last]: { '/': 'old page', '/assets/index-1.js': 'old script', '/sw-files.json': new Response(JSON.stringify(prints)) },
+    })
+    await sw.fire('install')
+    // The page changed, the sound went missing from the old cache and the bridge page is new to it.
+    expect(sw.downloaded).toEqual(['/', '/audio/gun.mp3', '/passport-stamp.html'])
+    expect(sw.stores.get(CACHE)!.get('/assets/index-1.js')).toBe('old script')
+    expect(await (sw.stores.get(CACHE)!.get('/sw-files.json') as Response).json()).toEqual(Object.fromEntries(FILES.map((file, at) => [file, PRINTS[at]])))
+  })
+
+  it('downloads everything over a version that kept no fingerprints, or a cache it cannot read', async () => {
+    const sw = await boot(['hulldown-0.0.0.0-old', 'hulldown-0.0.0.0-bad'], {
+      'hulldown-0.0.0.0-old': { '/': 'old page' }, 'hulldown-0.0.0.0-bad': { '/sw-files.json': new Response('<b>') },
+    })
+    await sw.fire('install')
+    expect(sw.downloaded).toEqual(['/', '/assets/index-1.js', '/audio/gun.mp3', '/passport-stamp.html'])
   })
 
   it('does not take over by itself: a new version waits', async () => {
@@ -127,6 +154,13 @@ describe('service worker', () => {
     const sw = await boot([])
     await sw.fire('install')
     expect(await sw.get('/?from=home', 'navigate')).toBe('kept /')
+    expect(await sw.get('/anywhere', 'navigate')).toBe('kept /')
+  })
+
+  it('opens the Passport bridge as itself, not as the game', async () => {
+    const sw = await boot([])
+    await sw.fire('install')
+    expect(await sw.get('/passport-stamp.html?to=x', 'navigate')).toBe('kept /passport-stamp.html')
   })
 
   it('goes to the network for a file it does not hold', async () => {
@@ -158,7 +192,8 @@ describe('service worker build', () => {
 
   it('fills in the template', async () => {
     const { workerSource } = await load()
-    const source = workerSource(readRepoFile('scripts/sw.template.js'), CACHE, FILES)
+    const source = workerSource(readRepoFile('scripts/sw.template.js'), CACHE, FILES, PRINTS)
+    expect(source).toContain(`const PRINTS = ${JSON.stringify(PRINTS)}`)
     expect(source).toContain(`const CACHE = "${CACHE}"`)
     expect(source).toContain(`const FILES = ${JSON.stringify(FILES)}`)
     expect(source).not.toContain('__')

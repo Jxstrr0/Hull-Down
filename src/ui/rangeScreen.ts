@@ -21,7 +21,7 @@ import { armourCards } from './armourCards'
 import { el } from './dom'
 import { jolt, momentOfCue, stampOver } from './feel'
 import { onHold } from './hold'
-import { fixed } from './format'
+import { fixed, missed } from './format'
 import { placeOf } from './gunneryAdvice'
 import { gunneryCards } from './gunneryCards'
 import { missionCards } from './missionCard'
@@ -354,9 +354,11 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
 
     try {
       // The tank kit comes alongside the scene; if it cannot, tanks are drawn plainer.
-      const kitComing = import('../render/kitPieces').then((kit) => kit.loadTankKit())
-      const { openRangeView } = await import('../render/rangeScene')
-      await kitComing
+      // Waited for together, or losing the signal would leave one failure for the crash screen to find.
+      const [{ openRangeView }] = await Promise.all([
+        import('../render/rangeScene'),
+        import('../render/kitPieces').then((kit) => kit.loadTankKit()),
+      ])
       if (closed) return
       view = openRangeView({
         host: stage,
@@ -477,6 +479,8 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
     closeView()
     args.back()
   })
+  // The office can take this screen away without a tap on Back: the menu opens other pages.
+  root.addEventListener('shut', () => closeView())
   const titles = el('div', 'rg-titles')
   titles.append(
     el('h2', 'rg-title', R.title),
@@ -529,7 +533,7 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
       ),
       line(
         A.top,
-        [fill(A.topValue, { n: fixed(a.topKmh, 0) }), fill(A.topMark, { n: String(report.marks.topKmh) })],
+        [fill(A.topValue, { n: a.topPassed ? fixed(a.topKmh, 0) : missed(a.topKmh, report.marks.topKmh, 0) }), fill(A.topMark, { n: String(report.marks.topKmh) })],
         a.topPassed, fixButton(a.gearLimited ? 'powerpack.transmission' : 'powerpack.engine', 'top'),
       ),
     )
@@ -645,13 +649,13 @@ export function renderRangeScreen(args: RangeScreenArgs): HTMLElement {
       longLines.append(item)
     }
     long.append(...watch({ test: 'endurance', run: e }), runChart(e), longLines)
-    if (over.length === 0) long.append(el('p', 'ctl-note rg-note', E.allWithin))
+    if (over.length === 0) long.append(el('p', 'ctl-note rg-note', e.passed ? E.allWithin : E.badLuck))
     long.append(el('p', 'ctl-note rg-note', E.note))
     root.append(
       summary, el('p', 'ctl-note', args.prototype ? R.luckPrototype : R.luck), accel, course, long,
       // A self-propelled gun is judged on its fire mission, an infantry fighting vehicle on its squad drop, a scout car on spot and report and an
       // anti-aircraft gun vehicle on the air defence trial, not on the tank shoots, the drill or the berm.
-      ...(report.selfPropelled || report.carrier || report.scouting || report.airDefence ? [] : gunneryCards(report, sheet, args.spec, { card, line, fixButton, watch })),
+      ...(report.selfPropelled || report.carrier || report.scouting || report.airDefence ? [] : gunneryCards(report, sheet, args.spec, args.limits, { card, line, fixButton, watch })),
       ...missionCards(report, sheet.fire.mission.reachKm, { card, line, fixButton, watch }),
       ...squadCards(report, { card, line, fixButton, watch }),
       ...scoutCards(report, args.spec, { card, line, fixButton, watch }),

@@ -66,6 +66,9 @@ export function renderBattleScreen(args: BattleScreenArgs): HTMLElement {
   const me = combatantOf(args.spec, args.limits)
   const opponents = opponentsFor(args.limits, args.projectNo)
   let chosen: Opponent = opponents[0]!
+  /** Stops the map and the 3D view of the battle on show, which would go on drawing out of sight. */
+  let stopBattle = (): void => {}
+  root.addEventListener('shut', () => stopBattle())
   let ground: BattleGroundId = BATTLE_GROUND_IDS[0]
   let orders: Orders = { ...DEFAULT_ORDERS }
 
@@ -171,10 +174,13 @@ export function renderBattleScreen(args: BattleScreenArgs): HTMLElement {
     const drawBattle = (): void => {
       const battle = series.battles[at]
       if (!battle) return
-      map?.stop()
-      watch?.stop()
+      stopBattle()
       map = createBattleMap(battle, at + 1)
       watch = createBattleWatch(battle, at + 1, { ...lookOf(me), paint: args.paint }, lookOf(foe), args.graphics)
+      stopBattle = () => {
+        map?.stop()
+        watch?.stop()
+      }
       const nav = el('div', 'duel-nav')
       const step = (key: string, label: string, aria: string, to: number): HTMLButtonElement => {
         const button = el('button', 'btn duel-step', label)
@@ -250,6 +256,7 @@ export function renderBattleScreen(args: BattleScreenArgs): HTMLElement {
 
   let run = 0
   function draw(): void {
+    stopBattle()
     who.mark(chosen.id)
     where.mark(ground)
     groundLine.textContent = battleGroundText(ground).line

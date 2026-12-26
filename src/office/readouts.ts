@@ -7,7 +7,7 @@ import {
   AREAS, busiestOf, fatigueAfter, slowOf, type Issue, type IssueCode, type Limits, type StatSheet,
 } from '../sim/vehicle'
 import { el } from '../ui/dom'
-import { fixed, money, plain, signed } from '../ui/format'
+import { fixed, money, missed, plain, signed } from '../ui/format'
 
 const D = STRINGS.dataSheet
 const ISSUE_TEXT: Record<IssueCode, string> = STRINGS.issues
@@ -31,7 +31,10 @@ function group(title: string, rows: [string, string][]): HTMLElement {
 
 /** The sentence for one issue, with its numbers filled in. */
 export function issueText(issue: Issue): string {
-  const show = issue.code === 'overCostLimit' ? money : plain
+  const show = issue.code === 'overCostLimit' ? money
+    // One place, or more where that would read as the limit it is over.
+    : issue.code === 'overMassLimit' ? (value: number) => (Number.isInteger(value) ? plain(value) : missed(value, issue.limit ?? value, 1))
+      : plain
   return fill(ISSUE_TEXT[issue.code], {
     value: issue.value === undefined ? '' : show(issue.value),
     limit: issue.limit === undefined ? '' : show(issue.limit),

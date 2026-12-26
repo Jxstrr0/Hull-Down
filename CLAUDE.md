@@ -58,7 +58,7 @@ docs/         plan, NAMES.md, STATUS.md
 One start screen layout in every Longlight Interactive game, each keeping its own look, opened on
 every launch (1.11.0.0, Kelbo, 8 December 2026): `src/ui/startScreen.ts`, over the design office.
 One big Continue (or Open the bureau on a first visit), this game's extras (Trials, The bureau,
-and Challenge of the day, which switches the challenge on and opens it; the big button switches it off), then the shared row **Saves** (a dot from the menu's Saves card count), **Settings** (the ☰ menu)
+and Challenge of the day, which switches the challenge on and opens it; the big button switches it off, and the sandbox too), then the shared row **Saves** (a dot from the menu's Saves card count), **Settings** (the ☰ menu)
 and **Help**, in that order, and the studio line. No Supporter line while the game is unlisted.
 Keep new start-screen buttons in the extras, never in the shared row.
 
@@ -83,6 +83,7 @@ first-contract guide on the Bureau tab needs its section in `GUIDE_SECTIONS`.
 - All sim models are game-level abstractions, not engineering data.
 - Cloud backup (1.9.0.0, Kelbo, 8 December 2026): off until the player switches it on in Saves; then the `HD1:` code goes to `https://saves.longlight.games/v1/hulldown/` (`src/persist/cloud.ts`, the Worker's source in `Jxstrr0/Kelbo.Website` `.github/worker/saves.js`). The cloud code lives in `hulldown.cloud` only, never in a save, a code or a request body.
 - Longlight Passport (1.13.0.0, Kelbo, 11 December 2026): `src/persist/passport.ts` keeps a stamp of headline numbers under `hulldown.passport` each time the bureau keeps the career, for the bridge page `public/passport-stamp.html`; the menu's Help and about row sends it by link. Numbers only, never a name or the seed, and never in a save, a code, a backup or the cloud copy. `src/passportStamp.ts` and the bridge page are the studio kit from `Jxstrr0/Kelbo.Website` `passport/kit/`: copy newer kits in unchanged, change only the page's stamp key.
+- Saves are written through `src/persist/oneTab.ts`, which stops a tab that another has overtaken; a new key written whole from memory goes in its list. A button that wants a second tap takes the class `btn-armed` while it waits (`src/ui/twoTaps.ts` ignores a double tap), and every `input type="range"` is covered by `src/ui/sliders.ts`.
 - Storage: localStorage keys start `hulldown.`, IndexedDB database
   `hulldown`, caches start `hulldown-`. Never touch anything outside that
   prefix. Save code prefix `HD1:`.

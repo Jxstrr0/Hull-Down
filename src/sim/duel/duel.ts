@@ -311,7 +311,8 @@ export function runDuel(a: Combatant, b: Combatant, groundId: DuelGroundId, seed
     if (shooter.alive) rethink(shooter, target, hit)
 
     for (const station of hit.crewOut) target.crewOut.add(station)
-    if (hit.firepowerKill) target.gunOut = true
+    // Blow-out panels save the tank, not its rounds: once they have gone up there is nothing left to fire.
+    if (hit.firepowerKill || hit.explosion === 'vented') target.gunOut = true
     if (hit.mobilityKill || target.crewOut.has('driver')) target.canMove = false
     if (hit.explosion === 'destroyed') target.alive = false
     if (hit.fire === 'burned') {

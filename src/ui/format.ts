@@ -6,6 +6,16 @@ export function fixed(value: number, places: number): string {
   return value.toFixed(places)
 }
 
+/**
+ * A figure that missed its mark, with as many places as it takes not to read
+ * as the mark itself: 54.93 against 55 is not "55". Three at most.
+ */
+export function missed(value: number, mark: number, places: number): string {
+  let shown = places
+  while (shown < 3 && value.toFixed(shown) === mark.toFixed(shown)) shown++
+  return value.toFixed(shown)
+}
+
 /** Tarnovian korona, in the house style: `Kr 2.06M`, `Kr 850k`. */
 export function money(kr: number): string {
   if (kr >= 1_000_000) return fill(STRINGS.money.millions, { n: (kr / 1_000_000).toFixed(2) })

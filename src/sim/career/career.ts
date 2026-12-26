@@ -17,8 +17,8 @@ import { buildStatSheet } from '../vehicle/stats'
 import { generationOf, partKey } from '../vehicle/tech'
 import { rivalBid } from './rival'
 import { decide, scoreBid, trialBid, type BidScore, type Trialled } from './score'
-import { fieldReport, serviceUnitCostKr, type FieldReport } from './service'
-import { askMeasure, fixedPartsChanged, massCeilingT, type Upgrade, type UpgradeAsk } from './upgrade'
+import { askOf, fieldReport, serviceUnitCostKr, type FieldReport } from './service'
+import { askCanBeMet, askMeasure, fixedPartsChanged, massCeilingT, type Upgrade, type UpgradeAsk } from './upgrade'
 
 /**
  * Six since the anti-aircraft gun vehicle tender of 2012 came in before
@@ -48,10 +48,12 @@ export interface BidLine {
   unitCostKr: number
   /** Revisions the bidder made. */
   revisions: number
+  /** Set when the tank failed the armour trial: the army will not adopt it. Not there in decisions from before that rule. */
+  holed?: true
 }
 
 export interface Outcome {
-  /** The prototype the bureau entered. */
+  /** The prototype the bureau entered. Nought when it passed the tender over: `bids` are then the rivals' alone. */
   entered: number
   /** Every bid, best first. */
   bids: BidLine[]
@@ -325,6 +327,42 @@ export function designationOf(year: number, alreadyThatYear: number): string {
   return fill(alreadyThatYear > 0 ? words.later : words.first, slots)
 }
 
+function line(who: Bidder, bid: Trialled, score: BidScore, revisions: number): BidLine {
+  return {
+    who, legal: score.legal, axes: { ...score.axes }, failed: score.failed, total: score.total, unitCostKr: bid.sheet.unitCostKr, revisions,
+    ...(score.holed ? { holed: true as const } : {}),
+  }
+}
+
+function rivalLines(tender: Tender, seed: number): BidLine[] {
+  return BUREAU_IDS.map((bureau) => {
+    const rival = rivalBid(bureau, tender, seed)
+    return line(bureau, rival.bid, rival.score, rival.revisions)
+  })
+}
+
+/** The army's order of merit, best first. */
+function inOrder(lines: BidLine[]): BidLine[] {
+  return decide(lines.map((each) => ({ score: { legal: each.legal, total: each.total, holed: each.holed }, unitCostKr: each.unitCostKr }))).map((index) => lines[index]!)
+}
+
+/** True while the bureau may pass the tender over: nothing is decided and it has built nothing it could enter. */
+export function canPassOver(career: Career): boolean {
+  return !career.outcome && career.prototypes.length === 0
+}
+
+/**
+ * The bureau enters nothing and the army chooses among the others. It counts
+ * as a bid not adopted, so there is always a way on, however little money is
+ * left (Kelbo, 26 December 2026). Throws when it cannot: ask `canPassOver` first.
+ */
+export function passOver(career: Career): Career {
+  if (!canPassOver(career)) throw new Error('the tender cannot be passed over')
+  const bids = inOrder(rivalLines(tenderOf(career), trialSeed(career)))
+  const { reputation, standing } = withStanding(career, { army: CAREER.reputation.army.lower, ministry: CAREER.reputation.ministry.lost, pact: 0 })
+  return { ...career, reputation, outcome: { entered: 0, bids, place: bids.length + 1, won: false, designation: null, standing } }
+}
+
 /**
  * The bureau enters one of its prototypes and the army decides. Throws when
  * there is no such prototype or the tender is already decided.
@@ -335,21 +373,10 @@ export function enterTender(career: Career, prototypeNo: number): Career {
   const prototype = career.prototypes.find((each) => each.no === prototypeNo)
   if (!mine || !prototype) throw new Error(`no prototype ${prototypeNo}`)
   const tender = tenderOf(career)
-  const seed = trialSeed(career)
   const made = revisionsMade(career)
-
-  const line = (who: Bidder, bid: Trialled, score: BidScore, revisions: number): BidLine => ({
-    who, legal: score.legal, axes: { ...score.axes }, failed: score.failed, total: score.total, unitCostKr: bid.sheet.unitCostKr, revisions,
-  })
-  const lines: BidLine[] = [line('bureau', mine.bid, mine.score, made)]
-  for (const bureau of BUREAU_IDS) {
-    const rival = rivalBid(bureau, tender, seed)
-    lines.push(line(bureau, rival.bid, rival.score, rival.revisions))
-  }
-  const order = decide(lines.map((each) => ({ score: { legal: each.legal, total: each.total }, unitCostKr: each.unitCostKr })))
-  const bids = order.map((index) => lines[index]!)
+  const bids = inOrder([line('bureau', mine.bid, mine.score, made), ...rivalLines(tender, trialSeed(career))])
   const place = bids.findIndex((each) => each.who === 'bureau') + 1
-  const won = place === 1 && mine.score.legal
+  const won = place === 1 && mine.score.legal && !mine.score.holed
 
   const R = CAREER.reputation
   const beyond = Math.max(0, made - TENDER_RULES.revisions)
@@ -471,8 +498,12 @@ export function serviceYear(career: Career, index: number): Career {
   // The army opens a contract on what the year showed, if it has none open and the tank has service and room left.
   // A contract still open when the tank's service ends lapses.
   const last = year >= SERVICE.years
-  const opens = !tank.contract && !last && upgradesLeft(tank) > 0 ? report.ask : null
-  const adopted = career.adopted.map((each, at) => (at === index ? { ...each, years: year, contract: last ? null : opens ?? each.contract } : each))
+  // It asks only for what a package could give, and lets go of an open contract that none can meet, so that does not hold up the next.
+  const limits = upgradeLimits(career, tank)
+  const possible = (ask: UpgradeAsk): boolean => askCanBeMet(ask, serviceSpec(tank), limits)
+  const open = tank.contract && possible(tank.contract) ? tank.contract : null
+  const contract = last ? null : open ?? (upgradesLeft(tank) > 0 ? askOf(report, possible) : null)
+  const adopted = career.adopted.map((each, at) => (at === index ? { ...each, years: year, contract } : each))
   return { ...career, reputation, budgetKr: career.budgetKr + report.royaltyKr, adopted }
 }
 

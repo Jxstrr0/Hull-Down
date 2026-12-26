@@ -9,6 +9,7 @@
 // any time, and a phone with no 3D goes straight to the design office.
 import { createShootEar, createShootOfficer, droneAt, voiceOf } from '../audio/cues'
 import { officeSound, sound } from '../audio/gameSound'
+import { BASELINE_SPEC } from '../data/baseline'
 import { FEEL, FIRST_SHOOT } from '../data/feel'
 import type { PaintId } from '../data/paint'
 import type { Marks } from '../data/range'
@@ -16,6 +17,7 @@ import { STRINGS, fill } from '../data/strings'
 import type { KeyValue } from '../persist/designs'
 import type { RangeView } from '../render/rangeScene'
 import type { ReelFrame } from '../render/shootReel'
+import { sameTank } from '../sim/career/career'
 import type { GunneryResult } from '../sim/trials'
 import type { Limits, StatSheet, VehicleSpec } from '../sim/vehicle'
 import { el } from './dom'
@@ -79,6 +81,10 @@ export function openFirstShoot(args: FirstShootArgs): void {
   const way = el('div', 'first-way')
   box.append(head, stage, boards, line, way)
 
+  // The tank on the board may already be the player's own.
+  const theirs = sameTank(args.board().spec, BASELINE_SPEC)
+  const intro = fill(theirs ? F.intro : F.introOwn, { need: String(need) })
+
   let view: RangeView | undefined
   let over = false
   /** Counts the shoots, so nothing left over from the first speaks into the second. */
@@ -136,10 +142,11 @@ export function openFirstShoot(args: FirstShootArgs): void {
   }
 
   /** What to say while the reel runs. */
-  const words = (second: boolean, reel: ReelFrame): string => {
+  const words = (second: boolean, reel: ReelFrame, run: GunneryResult): string => {
     if (reel.phase === 'unseen') return F.unseen
-    if (reel.phase === 'strike') return reel.struck ? F.hit : F.miss
-    if (reel.targetIndex === 0) return second ? F.again : fill(F.intro, { need: String(need) })
+    if (reel.phase === 'strike') return reel.struck ? F.hit : reel.shotIndex + 1 < (run.targets[reel.targetIndex]?.shots.length ?? 0) ? F.miss : F.missedLast
+    if (reel.shotIndex > 0) return F.another
+    if (reel.targetIndex === 0) return second ? F.again : intro
     return second ? F.sees : F.looking
   }
 
@@ -168,7 +175,7 @@ export function openFirstShoot(args: FirstShootArgs): void {
         const passed = run.passed
         drawBoards(run, run.targets.map((target) => target.hit))
         stampOver(stage, passed, passed ? STRINGS.range.passed : STRINGS.range.failed, fill(F.score, { hits: String(run.hits), n: String(run.targets.length) }))
-        say(passed ? fill(F.passed, { hits: String(run.hits) }) : fill(second ? F.failedAgain : F.failed, { hits: String(run.hits), need: String(need) }))
+        say(passed ? fill(F.passed, { hits: String(run.hits) }) : fill(second ? F.failedAgain : theirs ? F.failed : F.failedOwn, { hits: String(run.hits), need: String(need) }))
         // The result is seen before the way on.
         timer = window.setTimeout(() => {
           if (second || passed) return button(F.toOffice, F.toOfficeSub, close)
@@ -208,7 +215,7 @@ export function openFirstShoot(args: FirstShootArgs): void {
           }
           for (const each of officer.hear(run, reel, playing)) sound.say(each)
           drawBoards(run, boardsAt(run, reel))
-          say(words(second, reel))
+          say(words(second, reel, run))
         },
         onState: (state) => {
           playing = state.playing
@@ -218,7 +225,7 @@ export function openFirstShoot(args: FirstShootArgs): void {
       })
       // Held still for a moment, so the first line can be read with the tank in the picture.
       view.pause()
-      say(second ? F.again : fill(F.intro, { need: String(need) }))
+      say(second ? F.again : intro)
       timer = window.setTimeout(() => view?.play(), second ? FIRST_SHOOT.againMs : FIRST_SHOOT.introMs)
     } catch {
       // No 3D on this device, or the code could not be fetched: the office says it all in words.

@@ -679,8 +679,8 @@ describe('the 3D range stays out of the first load', () => {
   })
 
   it('opens the scene only when asked', () => {
-    expect(readRepoFile('src/ui/rangeScreen.ts')).toMatch(/await import\('\.\.\/render\/rangeScene'\)/)
-    expect(readRepoFile('src/ui/battleWatch.ts')).toMatch(/await import\('\.\.\/render\/battleScene'\)/)
+    expect(readRepoFile('src/ui/rangeScreen.ts')).toMatch(/await Promise\.all\(\[\s+import\('\.\.\/render\/rangeScene'\)/)
+    expect(readRepoFile('src/ui/battleWatch.ts')).toMatch(/await Promise\.all\(\[\s+import\('\.\.\/render\/battleScene'\)/)
   })
 
   it('uses the version of three.js the studio uses', () => {

@@ -164,21 +164,29 @@ function ranBadly(running: Running): boolean {
 
 /**
  * What the army asks for after a year like this. Breakdowns come first,
- * then what the exercise showed, then what the crews say.
+ * then what the exercise showed, then what the crews say. Anything `possible`
+ * turns down is passed over for the next.
  */
-export function askOf(report: Pick<FieldReport, 'running' | 'exercise' | 'complaints'>): UpgradeAsk | null {
-  if (ranBadly(report.running)) return { kind: 'reliability' }
+export function askOf(
+  report: Pick<FieldReport, 'running' | 'exercise' | 'complaints'>, possible: (ask: UpgradeAsk) => boolean = () => true,
+): UpgradeAsk | null {
+  return asksOf(report).find(possible) ?? null
+}
+
+function asksOf(report: Pick<FieldReport, 'running' | 'exercise' | 'complaints'>): UpgradeAsk[] {
+  const asks: UpgradeAsk[] = []
+  if (ranBadly(report.running)) asks.push({ kind: 'reliability' })
   for (const lesson of report.exercise?.lessons ?? []) {
     if (lesson.good) continue
-    if ((lesson.kind === 'holed' || lesson.kind === 'flanked') && lesson.zone) return { kind: 'protection', zone: lesson.zone }
-    if (lesson.kind === 'outdrawn') return { kind: 'firstShot' }
-    if (lesson.kind === 'brokeDown') return { kind: 'reliability' }
+    if ((lesson.kind === 'holed' || lesson.kind === 'flanked') && lesson.zone) asks.push({ kind: 'protection', zone: lesson.zone })
+    if (lesson.kind === 'outdrawn') asks.push({ kind: 'firstShot' })
+    if (lesson.kind === 'brokeDown') asks.push({ kind: 'reliability' })
   }
   for (const complaint of report.complaints) {
-    if (complaint.kind === 'workload') return { kind: 'workload' }
-    if (complaint.kind === 'comfort') return { kind: 'comfort' }
+    if (complaint.kind === 'workload') asks.push({ kind: 'workload' })
+    if (complaint.kind === 'comfort') asks.push({ kind: 'comfort' })
   }
-  return null
+  return asks
 }
 
 /**

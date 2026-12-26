@@ -120,7 +120,7 @@ export function startScreen({ office, openMenu }: StartOptions): HTMLElement {
   main.append(el('strong', '', started(career) ? S.continue : S.start), el('small', '', started(career) ? whereLine(career) : S.startSub))
   main.addEventListener('click', go(() => {
     track('game_started', { how: started(career) ? 'continue' : 'new', first: !started(career) })
-    // The big button is the career's: a challenge left on would keep it waiting.
+    // The big button is the career's: a challenge or the sandbox left on would keep it waiting.
     office.leaveChallenge()
     // A career that has not started opens on the coached night shoot, once (src/ui/firstShoot.ts).
     if (!started(career)) office.firstShoot()

@@ -70,10 +70,11 @@ function cleanLine(raw: unknown): BidLine | null {
     total: Math.min(100, Math.max(0, raw.total)),
     unitCostKr: Math.max(0, raw.unitCostKr),
     revisions: whole(raw.revisions, 0, MAX_PROTOTYPES, 0),
+    ...(raw.holed === true ? { holed: true as const } : {}),
   }
 }
 
-/** A decision is kept only whole: every bidder once, the bureau where it says, a prototype that exists. */
+/** A decision is kept only whole: every bidder once, the bureau where it says, a prototype that exists (or a tender passed over). */
 function cleanOutcome(raw: unknown, prototypes: Prototype[]): Outcome | null {
   if (!isObject(raw) || !Array.isArray(raw.bids) || !isObject(raw.standing)) return null
   const bids: BidLine[] = []
@@ -82,11 +83,13 @@ function cleanOutcome(raw: unknown, prototypes: Prototype[]): Outcome | null {
     if (!line || bids.some((each) => each.who === line.who)) return null
     bids.push(line)
   }
-  if (bids.length !== BIDDERS.length) return null
-  const place = bids.findIndex((each) => each.who === 'bureau') + 1
+  // A tender passed over has the rivals' bids alone, and nothing of the bureau's built or entered.
+  const passed = raw.entered === 0 && prototypes.length === 0 && !bids.some((each) => each.who === 'bureau')
+  if (bids.length !== BIDDERS.length - (passed ? 1 : 0)) return null
+  const place = passed ? BIDDERS.length : bids.findIndex((each) => each.who === 'bureau') + 1
   if (raw.place !== place) return null
-  if (!finite(raw.entered) || !prototypes.some((each) => each.no === raw.entered)) return null
-  const won = place === 1 && bids[0]!.legal
+  if (!finite(raw.entered) || (!passed && !prototypes.some((each) => each.no === raw.entered))) return null
+  const won = place === 1 && bids[0]!.legal && !bids[0]!.holed
   if (raw.won !== won) return null
   const designation = typeof raw.designation === 'string' ? cleanName(raw.designation) : ''
   if (won !== (designation !== '')) return null

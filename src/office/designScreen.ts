@@ -59,7 +59,10 @@ import type { Tender } from '../data/tenders'
 import { careerLimits, tenderOf, type Career } from '../sim/career/career'
 import { createSaves, type SavesCard } from './savesTab'
 import { CAREER_KEY, dropCareer, loadGuideHidden, saveCareer, saveGuideHidden } from '../persist/careerStore'
+import { ARCHIVE_KEY } from '../persist/archiveStore'
+import { oneTab } from '../persist/oneTab'
 import { SAVE_FORMAT } from '../persist/saveCode'
+import { showNewerTab } from '../ui/newerTab'
 import { pageUrl } from './pageUrl'
 
 const O = STRINGS.office
@@ -102,7 +105,7 @@ export interface Office {
   openTab: (tab: 'trials' | 'bureau' | 'saves') => void
   /** Put the office to work on the challenge of the day and show it. The career waits. */
   openChallenge: () => void
-  /** Take the office off the challenge, back to the career. Nothing where it is not on. */
+  /** Take the office off the challenge or out of the sandbox, back to the career. Nothing where neither is on. */
   leaveChallenge: () => void
   /** Throw the career away and start a new one, then show the bureau. Designs are kept. */
   restartCareer: () => void
@@ -136,20 +139,27 @@ export function renderDesignScreen(first: Tender): Office {
   // The browser's storage can be blocked. Touch it only inside these, where failure is handled.
   // Keeping the career or the plan chest tells cloud backup (savesTab.ts) that there is something new to copy.
   let onKept: () => void = () => {}
-  const watched = (key: string) => {
-    if (key === CAREER_KEY || key === DESIGNS_KEY) onKept()
-  }
-  const storage = {
-    getItem: (key: string) => window.localStorage.getItem(key),
-    setItem: (key: string, value: string) => {
-      window.localStorage.setItem(key, value)
-      watched(key)
+  /** Another tab has a newer save: this one keeps nothing more, here or in the cloud. */
+  let onBehind: () => void = () => {}
+  const storage = oneTab({
+    raw: () => window.localStorage,
+    keys: [CAREER_KEY, DESIGNS_KEY, ARCHIVE_KEY],
+    kept: (key) => {
+      if (key !== ARCHIVE_KEY) onKept()
     },
-    removeItem: (key: string) => {
-      window.localStorage.removeItem(key)
-      watched(key)
+    behind: () => {
+      onBehind()
+      showNewerTab()
     },
-  }
+  })
+  // Told by the browser the moment another tab writes.
+  window.addEventListener('storage', () => {
+    try {
+      storage.check()
+    } catch {
+      // Storage is blocked: there is nothing to compare.
+    }
+  })
   const store = loadStore(storage)
   // The sandbox: every part, no money, and a weight limit of the player's choosing. The career waits meanwhile.
   const sandbox = loadSandbox(storage)
@@ -353,7 +363,15 @@ export function renderDesignScreen(first: Tender): Office {
     snapshot: () => ({ format: SAVE_FORMAT, career: bureau.career(), designs: store }),
     // The loaded save goes into the browser's storage and the page starts again from it.
     restore: (save) => {
-      const ok = saveStore(storage, save.designs) && (save.career ? saveCareer(storage, save.career) : dropCareer(storage))
+      const ok = storage.replacing(() => {
+        const before = storage.getItem(DESIGNS_KEY)
+        if (!saveStore(storage, save.designs)) return false
+        if (save.career ? saveCareer(storage, save.career) : dropCareer(storage)) return true
+        // Both or neither: the plan chest goes back as it was.
+        if (before !== null) storage.setItem(DESIGNS_KEY, before)
+        else storage.removeItem(DESIGNS_KEY)
+        return false
+      })
       if (ok) window.location.reload()
       return ok
     },
@@ -364,6 +382,7 @@ export function renderDesignScreen(first: Tender): Office {
   })
 
   onKept = () => saves.changed()
+  onBehind = () => saves.stop()
 
   /** The proving ground takes over the whole screen while it is open. */
   const range = el('div', 'range-holder')
@@ -580,6 +599,9 @@ export function renderDesignScreen(first: Tender): Office {
       if (id === 'saves' && saves.due()) {
         text = fill(STRINGS.saves.tabDue, { name })
         label = fill(STRINGS.saves.tabDueLabel, { name })
+      } else if (id === 'saves' && saves.paused()) {
+        text = fill(STRINGS.saves.tabDue, { name })
+        label = fill(STRINGS.saves.tabPausedLabel, { name })
       } else if (id === 'design' && systemFaulty('faults')) {
         text = `${name} !`
         label = fill(O.tabHasFaults, { name })
@@ -671,6 +693,8 @@ export function renderDesignScreen(first: Tender): Office {
       drawPanel()
       const again = panel.querySelector<HTMLElement>(`[data-key="open:${key}"]`)
       if (again) panel.scrollTop += again.getBoundingClientRect().top - before
+      // That was not a thumb scrolling the list, so it does not fold the drawing.
+      foldFrom = panel.scrollTop
     })
     heading.append(head)
     box.append(heading)
@@ -832,8 +856,10 @@ export function renderDesignScreen(first: Tender): Office {
     return box
   }
 
+  /** Takes the screen over the office away. It is told first, so it can stop what it was drawing. */
   function closeRange(): void {
     root.classList.remove('office-away')
+    for (const screen of range.children) screen.dispatchEvent(new Event('shut'))
     range.replaceChildren()
   }
 
@@ -1254,7 +1280,12 @@ export function renderDesignScreen(first: Tender): Office {
       kept = saveStore(storage, store)
       drawTitle()
     })
-    input.addEventListener('change', () => commit(() => undefined))
+    // The page is not drawn again: that would take away the button whose tap ended the typing.
+    input.addEventListener('change', () => {
+      input.value = spec.name
+      const shown = panel.querySelector('[data-key="fold:design"] .ctl-sum')
+      if (shown) shown.textContent = spec.name || X.unnamed
+    })
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') input.blur()
     })
@@ -1531,6 +1562,8 @@ export function renderDesignScreen(first: Tender): Office {
   drawPanel()
 
   function openTab(id: 'trials' | 'bureau' | 'saves'): void {
+    // Asked for from the menu, a report may be lying over the office.
+    closeRange()
     tab = id
     panel.scrollTop = 0
     drawBlueprint()
@@ -1577,8 +1610,12 @@ export function renderDesignScreen(first: Tender): Office {
       openTab('bureau')
     },
     leaveChallenge: () => {
-      if (!daily.on()) return
-      daily.stop()
+      if (!daily.on() && !sandbox.on) return
+      if (daily.on()) daily.stop()
+      if (sandbox.on) {
+        sandbox.on = false
+        saveSandbox(storage, sandbox)
+      }
       challengeChanged()
     },
     restartCareer: () => {

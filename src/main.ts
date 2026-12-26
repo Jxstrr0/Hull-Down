@@ -17,7 +17,9 @@ import { renderDesignScreen } from './office/designScreen'
 import { finishLoading } from './ui/loading'
 import { startOffline } from './ui/offline'
 import { createMenu } from './ui/menu'
+import { guardSliders } from './ui/sliders'
 import { startScreen } from './ui/startScreen'
+import { guardConfirms } from './ui/twoTaps'
 
 const startedAt = performance.now()
 
@@ -56,6 +58,8 @@ function mount(): void {
 
 watchForCrashes()
 startOffline()
+guardConfirms()
+guardSliders()
 // Anonymous play counts (src/ui/analytics.ts): the page view now, game_ready once the start screen shows.
 startCounts()
 let ready = false

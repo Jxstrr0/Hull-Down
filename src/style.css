@@ -494,6 +494,8 @@ body {
   font-size: 1.4rem;
   cursor: pointer;
 }
+/* Up or down on a slider scrolls the page (src/ui/sliders.ts). */
+input[type='range'] { touch-action: pan-y; }
 .num-slider { flex: 1; min-width: 0; height: 44px; accent-color: var(--ink); }
 
 /* Armour tab: a row of zones, what the zone stops, its section, its layers. */
@@ -958,6 +960,12 @@ body {
 .rg-view { margin: 4px 0 8px; border: 1px solid var(--grid); }
 /* The stage wears the range's own sky, in either look, until the picture arrives. */
 .rg-view-stage { position: relative; aspect-ratio: 16 / 10; background: #a9bccb; }
+/* A phone on its side: the picture on the left, what works it on the right, all of it on the screen. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .rg-view { display: grid; grid-template: repeat(6, auto) 1fr / minmax(0, 1fr) minmax(210px, 38%); }
+  .rg-view > * { grid-column: 2; }
+  .rg-view > .rg-view-stage { grid-area: 1 / 1 / -1 / 2; aspect-ratio: auto; height: calc(100dvh - 96px); }
+}
 .rg-view-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .rg-view-status {
   position: absolute;
