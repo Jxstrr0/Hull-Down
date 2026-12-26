@@ -26,12 +26,15 @@ const C = STRINGS.saves.cloud
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ' // no 0, 1, I, L or O to misread
 const KEEPALIVE_MAX = 60_000 // a keepalive request may carry about 64 KB at most
 const MAX_TIME = 8.64e15
+const LOOKED_MS = 5 * 60_000 // a copy may go up as the page closes only this long after the last look at what is there
 
 export interface CloudState {
   code: string | null
   on: boolean
   last: number
   fp: string
+  /** The copy being sent. If its answer is lost, this is how the phone knows it as its own. */
+  tryFp?: string
 }
 
 export interface CloudOptions {
@@ -100,15 +103,19 @@ export function readCloudState(raw: string | null): CloudState {
     o = null
   }
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>
+  const print = (v: unknown): string => (typeof v === 'string' ? v.replace(/[^0-9a-f]/g, '').slice(0, 32) : '')
+  const tryFp = print(r.tryFp)
   return {
     code: cleanCloudCode(r.code),
     on: r.on === true,
     last: num(r.last) ? r.last : 0,
-    fp: typeof r.fp === 'string' ? r.fp.replace(/[^0-9a-f]/g, '').slice(0, 32) : '',
+    fp: print(r.fp),
+    ...(tryFp ? { tryFp } : {}),
   }
 }
 
-const ago = (at: number): string => {
+/** "just now", "5 min ago", "on 2026-12-26". */
+export const ago = (at: number): string => {
   const m = Math.round((Date.now() - at) / 60000)
   if (m < 1) return C.when.now
   if (m < 60) return fill(C.when.min, { n: String(m) })
@@ -122,8 +129,16 @@ export class Cloud {
   private sending = false
   private dirty = false
   private force = false
-  /** '', 'offline', 'failed' or 'big' */
+  /** Stopped for good: another tab has a newer save, or this one is about to load again. */
+  private stopped = false
+  /** When what is in the cloud was last known to be this phone's own copy. */
+  private okAt = 0
+  /** False when the browser would not keep the settings, so what is stored is older than what is in hand. */
+  private stored = true
+  /** '', 'offline', 'failed', 'big', or 'newer': paused, because the copy in the cloud came from somewhere else. */
   error = ''
+  /** That other copy, until the player has picked one. */
+  there: { backup: string; savedAt: number } | null = null
   /** An open screen that shows the cloud's state sets this to redraw itself. */
   onChange: (() => void) | null = null
 
@@ -164,7 +179,9 @@ export class Cloud {
   private store(): void {
     try {
       localStorage.setItem(this.o.key, JSON.stringify(this.state))
+      this.stored = true
     } catch {
+      this.stored = false
       // Storage full or blocked: the switch still works for this visit.
     }
   }
@@ -188,12 +205,14 @@ export class Cloud {
   soon(): void {
     if (!this.state.on) return
     this.dirty = true
+    if (this.error === 'newer') return
     if (this.timer === undefined) this.timer = setTimeout(() => void this.send(false), this.o.wait ?? 15000)
   }
 
   setOn(on: boolean): void {
     this.state.on = on
     this.error = ''
+    this.there = null
     this.store()
     if (on) {
       this.dirty = true
@@ -209,9 +228,58 @@ export class Cloud {
     void this.send(false)
   }
 
+  /** The player keeps this phone's save: it goes up in place of the other one. */
+  keepMine(): void {
+    if (!this.there) return
+    this.state.fp = fingerprint(this.there.backup)
+    this.there = null
+    this.error = ''
+    this.store()
+    this.now()
+    this.tell()
+  }
+
+  /** Send nothing more until the page is loaded again. */
+  stop(): void {
+    this.stopped = true
+    clearTimeout(this.timer)
+  }
+
+  /**
+   * Is the copy in the cloud still the one this phone sent or restored? The
+   * text there is exactly what was sent, so its fingerprint says. Dates are
+   * no help: two phones' clocks disagree. Throws when the cloud does not answer.
+   */
+  private async look(c: CloudState): Promise<boolean> {
+    const r = await fetch(this.o.url + c.code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    if (r.status !== 404) {
+      if (!r.ok) throw new Error(`cloud ${r.status}`)
+      const d = (await r.json()) as { code?: unknown; savedAt?: unknown } | null
+      if (typeof d?.code === 'string' && d.code) {
+        const fp = fingerprint(d.code)
+        if (fp !== c.fp && fp !== c.tryFp) {
+          this.there = { backup: d.code, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : Date.now() }
+          return false
+        }
+      }
+    }
+    this.okAt = Date.now()
+    return true
+  }
+
   async send(leaving: boolean): Promise<void> {
     clearTimeout(this.timer)
     this.timer = undefined
+    if (this.stopped || this.error === 'newer') return
+    if (this.stored && !this.sending) {
+      // Another tab of the game may have sent a copy since: its settings are the same phone's.
+      try {
+        const raw = localStorage.getItem(this.o.key)
+        if (raw !== null) this.s = readCloudState(raw)
+      } catch {
+        // Blocked storage: what is in hand is all there is.
+      }
+    }
     const c = this.state
     if (!c.on || (!this.dirty && !this.force)) return
     const busy = this.o.busy?.() ?? false
@@ -235,7 +303,12 @@ export class Cloud {
       this.dirty = false
       return
     }
-    if (leaving && code.length > KEEPALIVE_MAX) return // too big to go as the page closes: it goes next time
+    if (this.stopped) return
+    // Too big to go as the page closes, or no time left to look first: it goes when the page is back, or next time.
+    if (leaving && (code.length > KEEPALIVE_MAX || this.sending || Date.now() - this.okAt > LOOKED_MS)) {
+      this.timer = setTimeout(() => void this.send(false), this.o.wait ?? 15000)
+      return
+    }
     if (!c.code) {
       c.code = newCloudCode()
       this.store()
@@ -245,6 +318,14 @@ export class Cloud {
     const was = this.force
     this.force = false
     try {
+      if (!leaving && !(await this.look(c))) {
+        this.error = 'newer'
+        this.dirty = true
+        return
+      }
+      if (this.stopped) return
+      c.tryFp = fp
+      this.store()
       const r = await fetch(this.o.url + c.code, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -259,6 +340,8 @@ export class Cloud {
       else {
         c.last = Date.now()
         c.fp = fp
+        delete c.tryFp
+        this.okAt = Date.now()
         this.error = ''
         this.store()
       }
@@ -302,6 +385,7 @@ export class Cloud {
     this.s = { code, on: true, last: savedAt, fp: fingerprint(copy) }
     this.dirty = false
     this.error = ''
+    this.there = null
     this.store()
     this.tell()
   }
@@ -311,6 +395,7 @@ export class Cloud {
     const c = this.state
     if (!c.on) return C.status.off
     if (this.error === 'offline') return C.status.offline
+    if (this.error === 'newer') return C.status.newer
     if (this.error) return C.status.failed
     return c.last ? fill(C.status.done, { when: ago(c.last) }) : C.status.on
   }
@@ -321,6 +406,7 @@ export class Cloud {
     if (!c.on) return c.code ? C.info.offWithCode : C.info.off
     if (this.error === 'offline') return C.info.offline
     if (this.error === 'big') return C.info.big
+    if (this.error === 'newer') return C.info.newer
     if (this.error) return C.info.failed
     return c.code ? C.info.keep : C.info.soon
   }

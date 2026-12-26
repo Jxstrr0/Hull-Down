@@ -9,13 +9,13 @@ import {
   askToPersist, backupDue, backupFileName, backupFileText, codeIn, daysSinceBackup, daysSinceTaken, downloadText, noteBackup, noteFirstPlayed,
 } from '../persist/backup'
 import type { KeyValue } from '../persist/designs'
-import { Cloud, showCloudCode } from '../persist/cloud'
+import { ago, Cloud, showCloudCode } from '../persist/cloud'
 import { decodeSave, encodeSave, SAVE_LIMITS, type SaveFile } from '../persist/saveCode'
 import { listSlots, openBackend, readSlot, writeSlot, type SlotBackend, type SlotInfo } from '../persist/slots'
 import { el } from '../ui/dom'
 import type { Fold } from '../ui/fold'
 import { drawOffline, offlineSummary } from '../ui/offline'
-import { slotLine } from '../ui/saveWords'
+import { choiceLine, slotLine } from '../ui/saveWords'
 
 const S = STRINGS.saves
 
@@ -41,6 +41,10 @@ export interface Saves {
   due: () => boolean
   /** The game just kept the career or the plan chest: cloud backup sends a copy once things go quiet. */
   changed: () => void
+  /** Another tab has a newer save: nothing more goes to the cloud from here. */
+  stop: () => void
+  /** True while cloud backup waits for the player to pick between two saves. */
+  paused: () => boolean
   /** The menu's Saves card: each place the game is kept, in a few words. */
   card: () => SavesCard
 }
@@ -67,6 +71,8 @@ export function createSaves(options: SavesOptions): Saves {
   noteFirstPlayed(storage, new Date())
 
   let backend: Promise<SlotBackend> | null = null
+  /** False when this browser keeps the slots only while the page is open. */
+  let lasting = true
   let slots: (SlotInfo | null)[] | null = null
   /** The action whose button has been tapped once: it wants a second tap. */
   let armed: string | null = null
@@ -90,6 +96,10 @@ export function createSaves(options: SavesOptions): Saves {
     changed: () => options.redraw(),
   })
   let cloudFind = ''
+  // A save loaded from a slot or a code, or one that never went up last time, goes up now: nothing is sent when it is the copy already there.
+  cloud.soon()
+  /** What the other save in the cloud holds, once it has been read. */
+  let there: { backup: string; words: string } | null = null
 
   function say(text: string, bad = false): void {
     said = { text, bad }
@@ -98,7 +108,9 @@ export function createSaves(options: SavesOptions): Saves {
   }
 
   async function refresh(): Promise<void> {
-    slots = await listSlots(await open())
+    const from = await open()
+    lasting = from.lasting
+    slots = await listSlots(from)
     options.redraw()
   }
 
@@ -139,7 +151,8 @@ export function createSaves(options: SavesOptions): Saves {
   }
 
   function load(save: SaveFile): void {
-    if (!options.restore(save)) say(S.notRestored, true)
+    if (options.restore(save)) cloud.stop()
+    else say(S.notRestored, true)
   }
 
   /** Fetch the copy under a cloud code, run it through every save check, then load it. */
@@ -178,6 +191,7 @@ export function createSaves(options: SavesOptions): Saves {
       readOnce()
       return box
     }
+    if (!lasting) box.append(el('p', 'ctl-issue', S.slots.notLasting))
     const list = el('ul', 'bu-protos')
     slots.forEach((info, index) => {
       const slot = index + 1
@@ -322,6 +336,25 @@ export function createSaves(options: SavesOptions): Saves {
     if (persisted !== null) box.append(el('p', 'ctl-note', persisted ? B.persisted : B.notPersisted))
   }
 
+  /** Another device's save is in the cloud: which one to keep. */
+  function drawChoice(other: { backup: string; savedAt: number }, cloudCode: string): HTMLElement[] {
+    const N = S.cloud.newer
+    if (there?.backup !== other.backup) {
+      const next = { backup: other.backup, words: '…' }
+      there = next
+      void decodeSave(codeIn(other.backup)).then((read) => {
+        next.words = read.ok ? choiceLine(read.save) : N.unread
+        options.redraw()
+      })
+    }
+    return [
+      el('p', 'bu-proto-sum', fill(N.there, { when: ago(other.savedAt), what: there?.words ?? '' })),
+      el('p', 'bu-proto-sum', fill(N.here, { what: choiceLine(options.snapshot()) })),
+      twoTap('cloud:get', N.get, S.confirmLoad, () => void restoreCloud(showCloudCode(cloudCode))),
+      twoTap('cloud:keep', N.keep, N.keepConfirm, () => cloud.keepMine()),
+    ]
+  }
+
   function drawCloud(): HTMLElement {
     const C = S.cloud
     const c = cloud.state
@@ -365,7 +398,8 @@ export function createSaves(options: SavesOptions): Saves {
       line.append(out, copy)
       box.append(line)
     }
-    if (c.on) {
+    if (cloud.there && c.code) box.append(...drawChoice(cloud.there, c.code))
+    else if (c.on) {
       const now = button('cloud:now', C.now)
       now.addEventListener('click', () => cloud.now())
       box.append(now)
@@ -408,7 +442,7 @@ export function createSaves(options: SavesOptions): Saves {
     return [
       { key: 'slots', title: S.slots.heading, summary: slotsSummary(), draw: () => [drawSlots()] },
       { key: 'code', title: S.code.heading, summary: due ? S.backup.due : '', flag: due, draw: () => [drawCode()] },
-      { key: 'cloud', title: S.cloud.heading, summary: cloud.status(), draw: () => [drawCloud()] },
+      { key: 'cloud', title: S.cloud.heading, summary: cloud.status(), flag: cloud.there !== null, draw: () => [drawCloud()] },
       { key: 'offline', title: STRINGS.offline.heading, summary: offlineSummary(), draw: () => [drawOffline(options.redraw)] },
     ]
   }
@@ -443,6 +477,12 @@ export function createSaves(options: SavesOptions): Saves {
       armed = null
     },
     due: () => backupDue(storage, new Date()),
-    changed: () => cloud.soon(),
+    changed: () => {
+      // The code on show was made from the save as it was.
+      code = null
+      cloud.soon()
+    },
+    stop: () => cloud.stop(),
+    paused: () => cloud.there !== null,
   }
 }

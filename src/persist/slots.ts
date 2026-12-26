@@ -78,7 +78,7 @@ function validSlot(slot: number): boolean {
   return Number.isInteger(slot) && slot >= 1 && slot <= SAVES.slots
 }
 
-function infoOf(slot: number, savedAt: string, save: SaveFile): SlotInfo {
+export function infoOf(slot: number, savedAt: string, save: SaveFile): SlotInfo {
   const career = save.career
   return {
     slot,

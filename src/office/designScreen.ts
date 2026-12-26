@@ -59,7 +59,10 @@ import type { Tender } from '../data/tenders'
 import { careerLimits, tenderOf, type Career } from '../sim/career/career'
 import { createSaves, type SavesCard } from './savesTab'
 import { CAREER_KEY, dropCareer, loadGuideHidden, saveCareer, saveGuideHidden } from '../persist/careerStore'
+import { ARCHIVE_KEY } from '../persist/archiveStore'
+import { oneTab } from '../persist/oneTab'
 import { SAVE_FORMAT } from '../persist/saveCode'
+import { showNewerTab } from '../ui/newerTab'
 import { pageUrl } from './pageUrl'
 
 const O = STRINGS.office
@@ -136,20 +139,27 @@ export function renderDesignScreen(first: Tender): Office {
   // The browser's storage can be blocked. Touch it only inside these, where failure is handled.
   // Keeping the career or the plan chest tells cloud backup (savesTab.ts) that there is something new to copy.
   let onKept: () => void = () => {}
-  const watched = (key: string) => {
-    if (key === CAREER_KEY || key === DESIGNS_KEY) onKept()
-  }
-  const storage = {
-    getItem: (key: string) => window.localStorage.getItem(key),
-    setItem: (key: string, value: string) => {
-      window.localStorage.setItem(key, value)
-      watched(key)
+  /** Another tab has a newer save: this one keeps nothing more, here or in the cloud. */
+  let onBehind: () => void = () => {}
+  const storage = oneTab({
+    raw: () => window.localStorage,
+    keys: [CAREER_KEY, DESIGNS_KEY, ARCHIVE_KEY],
+    kept: (key) => {
+      if (key !== ARCHIVE_KEY) onKept()
     },
-    removeItem: (key: string) => {
-      window.localStorage.removeItem(key)
-      watched(key)
+    behind: () => {
+      onBehind()
+      showNewerTab()
     },
-  }
+  })
+  // Told by the browser the moment another tab writes.
+  window.addEventListener('storage', () => {
+    try {
+      storage.check()
+    } catch {
+      // Storage is blocked: there is nothing to compare.
+    }
+  })
   const store = loadStore(storage)
   // The sandbox: every part, no money, and a weight limit of the player's choosing. The career waits meanwhile.
   const sandbox = loadSandbox(storage)
@@ -353,7 +363,15 @@ export function renderDesignScreen(first: Tender): Office {
     snapshot: () => ({ format: SAVE_FORMAT, career: bureau.career(), designs: store }),
     // The loaded save goes into the browser's storage and the page starts again from it.
     restore: (save) => {
-      const ok = saveStore(storage, save.designs) && (save.career ? saveCareer(storage, save.career) : dropCareer(storage))
+      const ok = storage.replacing(() => {
+        const before = storage.getItem(DESIGNS_KEY)
+        if (!saveStore(storage, save.designs)) return false
+        if (save.career ? saveCareer(storage, save.career) : dropCareer(storage)) return true
+        // Both or neither: the plan chest goes back as it was.
+        if (before !== null) storage.setItem(DESIGNS_KEY, before)
+        else storage.removeItem(DESIGNS_KEY)
+        return false
+      })
       if (ok) window.location.reload()
       return ok
     },
@@ -364,6 +382,7 @@ export function renderDesignScreen(first: Tender): Office {
   })
 
   onKept = () => saves.changed()
+  onBehind = () => saves.stop()
 
   /** The proving ground takes over the whole screen while it is open. */
   const range = el('div', 'range-holder')
@@ -580,6 +599,9 @@ export function renderDesignScreen(first: Tender): Office {
       if (id === 'saves' && saves.due()) {
         text = fill(STRINGS.saves.tabDue, { name })
         label = fill(STRINGS.saves.tabDueLabel, { name })
+      } else if (id === 'saves' && saves.paused()) {
+        text = fill(STRINGS.saves.tabDue, { name })
+        label = fill(STRINGS.saves.tabPausedLabel, { name })
       } else if (id === 'design' && systemFaulty('faults')) {
         text = `${name} !`
         label = fill(O.tabHasFaults, { name })

@@ -130,7 +130,7 @@ export function createBureau(options: BureauOptions): Bureau {
     career = next
     if (moved) options.tender(tenderOf(career))
     kept = saveCareer(storage, career)
-    keepStamp(career)
+    if (kept) keepStamp(career)
     career.adopted.forEach((_, index) => file(index))
   }
 
