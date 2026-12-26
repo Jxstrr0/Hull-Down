@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BASELINE_SPEC } from '../src/data/baseline'
 import { DUEL, DUEL_GROUND_IDS, type DuelGroundId } from '../src/data/duel'
 import { ACCORD_LIMITS, THREAT_TANKS } from '../src/data/opponents'
+import { TENDERS } from '../src/data/tenders'
 import { PACT_LIMITS_GEN1 } from '../src/data/tuning'
 import { designRival } from '../src/sim/ai/designer'
 import { combatantOf, runDuel, type Combatant, type DuelResult } from '../src/sim/duel/duel'
@@ -201,4 +202,26 @@ describe('a duel', () => {
     expect(new Set(mine.map((shot) => shot.aimAt)).size).toBeGreaterThan(1)
     expect(new Set(mine.map((shot) => shot.roundId)).size).toBeGreaterThan(1)
   })
+})
+
+describe('blow-out panels', () => {
+  it('save the tank, but with its rounds gone it fires no more', () => {
+    const limits = TENDERS.tank2001.limits
+    const spec = designRival('light', limits, 7)
+    spec.turret.shape = 'bustle'
+    spec.turret.ringMm = 2150
+    spec.loading = 'loader'
+    spec.ammo.stowage = 'blowOutPanels'
+    spec.ammo.rounds = 24
+    const me = combatantOf(spec, limits)
+    let went = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const duel = runDuel(me, palisade, DUEL_GROUND_IDS[0], seed)
+      const boom = duel.shots.find((shot) => shot.by === 1 && shot.hit?.explosion === 'vented')
+      if (!boom) continue
+      went++
+      expect(duel.shots.some((shot) => shot.by === 0 && shot.atS > boom.landS)).toBe(false)
+    }
+    expect(went).toBeGreaterThan(0)
+  }, 30_000)
 })

@@ -344,7 +344,8 @@ export function runBattle(
     }
 
     for (const station of hit.crewOut) target.crewOut.add(station)
-    if (hit.firepowerKill) target.gunOut = true
+    // Blow-out panels save the tank, not its rounds: once they have gone up there is nothing left to fire.
+    if (hit.firepowerKill || hit.explosion === 'vented') target.gunOut = true
     if ((hit.mobilityKill || target.crewOut.has('driver')) && target.canMove) {
       target.canMove = false
       target.moving = false
