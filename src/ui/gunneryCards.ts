@@ -6,7 +6,7 @@ import { STRINGS, fill } from '../data/strings'
 import { RANGE_DAY, fatigueOf, firstShotS, sustainedRpm, type Fire, type Shoot } from '../sim/gunnery/fire'
 import type { RunSource } from '../render/rangeScene'
 import type { DrillRun, GunneryResult, RangeReport, TargetResult } from '../sim/trials'
-import type { StatSheet, VehicleSpec } from '../sim/vehicle'
+import type { Limits, StatSheet, VehicleSpec } from '../sim/vehicle'
 import { el } from './dom'
 import { fixed } from './format'
 import { faultFix, hitsFix, placeOf, slowFix } from './gunneryAdvice'
@@ -97,7 +97,7 @@ function targetLine(target: TargetResult, fire: Fire, blind: boolean): HTMLEleme
   return item
 }
 
-function gunneryCard(id: GunneryTestId, report: RangeReport, sheet: StatSheet, spec: VehicleSpec, kit: CardKit): HTMLElement {
+function gunneryCard(id: GunneryTestId, report: RangeReport, sheet: StatSheet, spec: VehicleSpec, limits: Limits, kit: CardKit): HTMLElement {
   const run = report.gunnery[id]
   // The tank as it shot: without the part that failed, if one did.
   const fire = sheet.turret.find((part) => part.id === run.fault)?.without ?? sheet.fire
@@ -112,13 +112,15 @@ function gunneryCard(id: GunneryTestId, report: RangeReport, sheet: StatSheet, s
   }), run.passed)
 
   const lines = el('ul', 'rg-lines')
+  const hitsPart = run.fault ? faultFix(run.fault) : hitsFix(run, sheet, spec, limits)
   lines.append(kit.line(
     T.hits,
     [
       fill(T.hitsValue, { hits: String(run.hits), n: String(run.targets.length), first: String(run.firstRoundHits) }),
       fill(T.hitsMark, { n: String(report.marks.hits[id]) }),
+      ...(run.hitsPassed || hitsPart ? [] : [T.noBetterSight]),
     ],
-    run.hitsPassed, kit.fixButton(run.fault ? faultFix(run.fault) : hitsFix(run, sheet, spec), `gunnery-${id}-hits`),
+    run.hitsPassed, hitsPart ? kit.fixButton(hitsPart, `gunnery-${id}-hits`) : undefined,
   ))
   const day: Shoot = { ...RANGE_DAY, hours: report.crewHours }
   const mark = report.marks.firstShotS
@@ -255,6 +257,6 @@ function drillCard(report: RangeReport, sheet: StatSheet, kit: CardKit): HTMLEle
 }
 
 /** One card for each firing test, in the order the range runs them, then the loading drill. */
-export function gunneryCards(report: RangeReport, sheet: StatSheet, spec: VehicleSpec, kit: CardKit): HTMLElement[] {
-  return [...GUNNERY_TEST_IDS.map((id) => gunneryCard(id, report, sheet, spec, kit)), drillCard(report, sheet, kit)]
+export function gunneryCards(report: RangeReport, sheet: StatSheet, spec: VehicleSpec, limits: Limits, kit: CardKit): HTMLElement[] {
+  return [...GUNNERY_TEST_IDS.map((id) => gunneryCard(id, report, sheet, spec, limits, kit)), drillCard(report, sheet, kit)]
 }

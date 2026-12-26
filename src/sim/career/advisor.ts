@@ -245,7 +245,7 @@ export function review(spec: VehicleSpec, tender: Tender): Remark[] {
   if (run.sprintS === null || run.sprintS > marks.sprintS) {
     out.push({ kind: 'sprint', part: 'powerpack.engine', value: run.sprintS === null ? undefined : Math.round(run.sprintS * 10) / 10, limit: marks.sprintS })
   }
-  if (run.topKmh < marks.topKmh) out.push({ kind: 'top', part: 'powerpack.engine', value: Math.round(run.topKmh), limit: marks.topKmh })
+  if (run.topKmh < marks.topKmh) out.push({ kind: 'top', part: 'powerpack.engine', value: run.topKmh, limit: marks.topKmh })
   for (const result of runObstacles(sheet.drive).results) {
     if (!result.passed && !marks.waived?.includes(result.id)) out.push({ kind: 'obstacle', part: result.id === 'mud' ? footprintControl(sheet.drive.wheeled) : OBSTACLE_PART[result.id], obstacle: result.id })
   }

@@ -235,6 +235,20 @@ describe('the advice a failure gives', () => {
     expect(hitsFix(runGunnery(sheet.fire, 'night', 101), sheet, blind)).toBe('fireControl.night')
   })
 
+  it('does not send a blind shoot to a sight that cannot be had yet', () => {
+    const best = spec((s) => { s.fireControl.night = 'imageIntensifier' })
+    const sheet = buildStatSheet(best, PACT_LIMITS_GEN1)
+    const run = runGunnery(sheet.fire, 'night', 101)
+    const hit = { ...run.targets[0]!, hit: true }
+    const unseen = { ...run, unseen: 2, tooSlow: 0, targets: [hit, hit] }
+    expect(hitsFix(unseen, sheet, best)).toBeNull()
+    expect(hitsFix(unseen, sheet, best, { generation: 2 })).toBe('fireControl.night')
+    expect(hitsFix(unseen, sheet, best, { generation: 2, locked: ['fireControl.night:thermal'] })).toBeNull()
+    // With rounds that missed too, what made them miss is still worth mending.
+    const miss = { ...hit, hit: false, shots: [{ atS: 0, hit: false, cause: 'ranging' as const, jammed: false, acrossM: 3, upM: 0 }] }
+    expect(hitsFix({ ...unseen, blame: 'ranging', targets: [hit, miss] }, sheet, best)).toBe('fireControl.rangefinder')
+  })
+
   it('points a halting tank at the stabiliser, and a shaking gun too', () => {
     const none = spec((s) => { s.fireControl.stabiliser = 'none' })
     const noneSheet = buildStatSheet(none, PACT_LIMITS_GEN1)

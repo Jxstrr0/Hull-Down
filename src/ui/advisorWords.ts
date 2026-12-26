@@ -4,7 +4,7 @@ import { ZONES, type ZoneId } from '../data/materials'
 import { STRINGS, fill } from '../data/strings'
 import { issueText } from '../office/readouts'
 import type { Remark } from '../sim/career/advisor'
-import { fixed, money, plain } from './format'
+import { fixed, missed, money, plain } from './format'
 
 const A = STRINGS.advisor
 const R = A.remarks
@@ -55,8 +55,9 @@ export function remarkText(remark: Remark): string {
     case 'slowShot':
     case 'missionFirst':
     case 'missionClose':
-    case 'top':
       return fill(R[remark.kind], numbers(remark, plain))
+    case 'top':
+      return fill(R.top, numbers(remark, (value) => missed(value, remark.limit ?? value, 0)))
     case 'drill':
     case 'sprint':
       if (remark.kind === 'sprint' && remark.value === undefined) return R.sprintNever
