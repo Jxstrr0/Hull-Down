@@ -105,7 +105,7 @@ export interface Office {
   openTab: (tab: 'trials' | 'bureau' | 'saves') => void
   /** Put the office to work on the challenge of the day and show it. The career waits. */
   openChallenge: () => void
-  /** Take the office off the challenge, back to the career. Nothing where it is not on. */
+  /** Take the office off the challenge or out of the sandbox, back to the career. Nothing where neither is on. */
   leaveChallenge: () => void
   /** Throw the career away and start a new one, then show the bureau. Designs are kept. */
   restartCareer: () => void
@@ -693,6 +693,8 @@ export function renderDesignScreen(first: Tender): Office {
       drawPanel()
       const again = panel.querySelector<HTMLElement>(`[data-key="open:${key}"]`)
       if (again) panel.scrollTop += again.getBoundingClientRect().top - before
+      // That was not a thumb scrolling the list, so it does not fold the drawing.
+      foldFrom = panel.scrollTop
     })
     heading.append(head)
     box.append(heading)
@@ -854,8 +856,10 @@ export function renderDesignScreen(first: Tender): Office {
     return box
   }
 
+  /** Takes the screen over the office away. It is told first, so it can stop what it was drawing. */
   function closeRange(): void {
     root.classList.remove('office-away')
+    for (const screen of range.children) screen.dispatchEvent(new Event('shut'))
     range.replaceChildren()
   }
 
@@ -1276,7 +1280,12 @@ export function renderDesignScreen(first: Tender): Office {
       kept = saveStore(storage, store)
       drawTitle()
     })
-    input.addEventListener('change', () => commit(() => undefined))
+    // The page is not drawn again: that would take away the button whose tap ended the typing.
+    input.addEventListener('change', () => {
+      input.value = spec.name
+      const shown = panel.querySelector('[data-key="fold:design"] .ctl-sum')
+      if (shown) shown.textContent = spec.name || X.unnamed
+    })
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') input.blur()
     })
@@ -1553,6 +1562,8 @@ export function renderDesignScreen(first: Tender): Office {
   drawPanel()
 
   function openTab(id: 'trials' | 'bureau' | 'saves'): void {
+    // Asked for from the menu, a report may be lying over the office.
+    closeRange()
     tab = id
     panel.scrollTop = 0
     drawBlueprint()
@@ -1599,8 +1610,12 @@ export function renderDesignScreen(first: Tender): Office {
       openTab('bureau')
     },
     leaveChallenge: () => {
-      if (!daily.on()) return
-      daily.stop()
+      if (!daily.on() && !sandbox.on) return
+      if (daily.on()) daily.stop()
+      if (sandbox.on) {
+        sandbox.on = false
+        saveSandbox(storage, sandbox)
+      }
       challengeChanged()
     },
     restartCareer: () => {
