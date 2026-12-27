@@ -12,6 +12,11 @@
 // code: the game runs it through its own restore, with every save check,
 // before using it.
 //
+// Two phones (26 December 2026): the game looks at the copy up there before
+// each send, and the send names the copy it saw (`over`, the Worker's
+// receivedAt, or 0 for none). If another has landed since, the Worker writes
+// nothing and answers 409, and the game looks again.
+//
 // The cloud code: 16 letters and numbers made on this phone (about 79 bits,
 // so nobody can guess one). It is the only key to the copy, so it lives in
 // its own storage key on this phone only, like the Passport stamp: never in
@@ -26,6 +31,7 @@ const C = STRINGS.saves.cloud
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ' // no 0, 1, I, L or O to misread
 const KEEPALIVE_MAX = 60_000 // a keepalive request may carry about 64 KB at most
 const MAX_TIME = 8.64e15
+const TRIES_MAX = 4
 const LOOKED_MS = 5 * 60_000 // a copy may go up as the page closes only this long after the last look at what is there
 
 export interface CloudState {
@@ -33,8 +39,8 @@ export interface CloudState {
   on: boolean
   last: number
   fp: string
-  /** The copy being sent. If its answer is lost, this is how the phone knows it as its own. */
-  tryFp?: string
+  /** Copies sent with no answer heard yet. If one turns out to be up there, this is how the phone knows it as its own. */
+  tries?: string[]
 }
 
 export interface CloudOptions {
@@ -104,15 +110,20 @@ export function readCloudState(raw: string | null): CloudState {
   }
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>
   const print = (v: unknown): string => (typeof v === 'string' ? v.replace(/[^0-9a-f]/g, '').slice(0, 32) : '')
-  const tryFp = print(r.tryFp)
+  // One print, tryFp, until 1.16.4.0.
+  const tries = [r.tryFp, ...(Array.isArray(r.tries) ? r.tries.slice(-TRIES_MAX) : [])].map(print).filter((t) => t !== '')
   return {
     code: cleanCloudCode(r.code),
     on: r.on === true,
     last: num(r.last) ? r.last : 0,
     fp: print(r.fp),
-    ...(tryFp ? { tryFp } : {}),
+    ...(tries.length ? { tries } : {}),
   }
 }
+
+/** The Worker's own time for a copy, or undefined when an answer has none (some old copies). */
+const received = (d: { receivedAt?: unknown } | null): number | undefined =>
+  num(d?.receivedAt) && Number.isSafeInteger(d.receivedAt) ? d.receivedAt : undefined
 
 /** "just now", "5 min ago", "on 2026-12-26". */
 export const ago = (at: number): string => {
@@ -133,6 +144,8 @@ export class Cloud {
   private stopped = false
   /** When what is in the cloud was last known to be this phone's own copy. */
   private okAt = 0
+  /** The Worker's time for that copy, 0 for none there, undefined when it did not say. */
+  private seen: number | undefined
   /** False when the browser would not keep the settings, so what is stored is older than what is in hand. */
   private stored = true
   /** '', 'offline', 'failed', 'big', or 'newer': paused, because the copy in the cloud came from somewhere else. */
@@ -174,6 +187,16 @@ export class Cloud {
       }
     }
     return this.s
+  }
+
+  /** The settings in storage now: another tab of the game, the same phone, may have written since. */
+  private kept(): CloudState | null {
+    try {
+      const raw = localStorage.getItem(this.o.key)
+      return raw === null ? null : readCloudState(raw)
+    } catch {
+      return null // Blocked storage: what is in hand is all there is.
+    }
   }
 
   private store(): void {
@@ -252,12 +275,21 @@ export class Cloud {
    */
   private async look(c: CloudState): Promise<boolean> {
     const r = await fetch(this.o.url + c.code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })
-    if (r.status !== 404) {
+    if (r.status === 404) this.seen = 0
+    else {
       if (!r.ok) throw new Error(`cloud ${r.status}`)
-      const d = (await r.json()) as { code?: unknown; savedAt?: unknown } | null
+      const d = (await r.json()) as { code?: unknown; savedAt?: unknown; receivedAt?: unknown } | null
+      this.seen = received(d)
       if (typeof d?.code === 'string' && d.code) {
         const fp = fingerprint(d.code)
-        if (fp !== c.fp && fp !== c.tryFp) {
+        const kept = this.kept()
+        if (fp !== c.fp && [...(c.tries ?? []), kept?.fp, ...(kept?.tries ?? [])].includes(fp)) {
+          // One of this phone's own whose answer never came.
+          c.fp = fp
+          delete c.tries
+        }
+        if (fp !== c.fp) {
+          this.okAt = 0
           this.there = { backup: d.code, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : Date.now() }
           return false
         }
@@ -272,13 +304,7 @@ export class Cloud {
     this.timer = undefined
     if (this.stopped || this.error === 'newer') return
     if (this.stored && !this.sending) {
-      // Another tab of the game may have sent a copy since: its settings are the same phone's.
-      try {
-        const raw = localStorage.getItem(this.o.key)
-        if (raw !== null) this.s = readCloudState(raw)
-      } catch {
-        // Blocked storage: what is in hand is all there is.
-      }
+      this.s = this.kept() ?? this.s
     }
     const c = this.state
     if (!c.on || (!this.dirty && !this.force)) return
@@ -318,32 +344,51 @@ export class Cloud {
     const was = this.force
     this.force = false
     try {
-      if (!leaving && !(await this.look(c))) {
-        this.error = 'newer'
-        this.dirty = true
-        return
-      }
-      if (this.stopped) return
-      c.tryFp = fp
-      this.store()
-      const r = await fetch(this.o.url + c.code, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ savedAt: Date.now(), code }),
-        keepalive: leaving,
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-      })
-      if (r.status === 413) this.error = 'big'
-      else if (!r.ok) throw new Error(`cloud ${r.status}`)
-      else {
-        c.last = Date.now()
-        c.fp = fp
-        delete c.tryFp
-        this.okAt = Date.now()
-        this.error = ''
+      for (let again = false; ; again = true) {
+        if (!leaving && !(await this.look(c))) {
+          this.error = 'newer'
+          this.dirty = true
+          return
+        }
+        if (this.stopped || !c.on) return
+        c.tries = [...new Set([...(this.kept()?.tries ?? []), ...(c.tries ?? []), fp])].slice(-TRIES_MAX)
         this.store()
+        const r = await fetch(this.o.url + c.code, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          // JSON leaves an undefined `over` out: then the copy replaces whatever is there.
+          body: JSON.stringify({ savedAt: Date.now(), code, over: this.seen }),
+          keepalive: leaving,
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        })
+        if (r.status === 409 || r.status === 413) {
+          // Not kept, so nothing to know it by later.
+          c.tries = c.tries.filter((t) => t !== fp)
+          this.store()
+        }
+        if (r.status === 409) {
+          // Another copy landed since the look. Look again, once: it is this phone's own, or the player is asked.
+          if (!leaving && !again) continue
+          if (!leaving) throw new Error('cloud 409')
+          this.dirty = true
+          this.timer ??= setTimeout(() => void this.send(false), this.o.wait ?? 15000)
+          return
+        }
+        if (r.status === 413) this.error = 'big'
+        else if (!r.ok) throw new Error(`cloud ${r.status}`)
+        else {
+          this.seen = received((await r.json().catch(() => null)) as { receivedAt?: unknown } | null)
+          c.last = Date.now()
+          c.fp = fp
+          delete c.tries
+          // No time given: the next copy waits for a look, even as the page closes.
+          this.okAt = this.seen === undefined ? 0 : Date.now()
+          this.error = ''
+          this.store()
+        }
+        return
       }
     } catch {
       this.dirty = true
