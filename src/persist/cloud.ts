@@ -306,7 +306,7 @@ export class Cloud {
     if (this.stored && !this.sending) {
       this.s = this.kept() ?? this.s
     }
-    const c = this.state
+    let c = this.state
     if (!c.on || (!this.dirty && !this.force)) return
     const busy = this.o.busy?.() ?? false
     if (!leaving && (this.sending || busy)) {
@@ -320,6 +320,8 @@ export class Cloud {
     } catch {
       code = null
     }
+    // A closing page fires two events: the second may have read the settings again while the copy was being built.
+    c = this.state
     if (!code) {
       this.dirty = false
       return

@@ -278,6 +278,27 @@ describe('two devices on one cloud code', () => {
     expect(again.cloud.there).toBeNull()
   })
 
+  it('keeps the print of a copy when both events of a closing page arrive together', async () => {
+    const { a, code } = await pair()
+    await a.plays('HD1:one')
+    line = lost
+    device = a.own
+    a.at.save = 'HD1:two'
+    a.cloud.soon()
+    // One task, as a browser may fire them: hidden, then pagehide, both before the copy is built.
+    doc.hidden = true
+    doc.dispatchEvent(new Event('visibilitychange'))
+    await a.closes('HD1:two')
+    expect(held(code)).toBe('HD1:two')
+    expect(readCloudState(a.own.get('k')!).tries).toEqual([fingerprint('HD1:two')])
+    a.cloud.stop()
+    line = (_method, go) => go()
+    const again = phone(a.own)
+    await again.plays('HD1:three')
+    expect(held(code)).toBe('HD1:three')
+    expect(again.cloud.there).toBeNull()
+  })
+
   it('knows a closing copy that lands late, after the game was opened again', async () => {
     const { a, code } = await pair()
     await a.plays('HD1:one')
